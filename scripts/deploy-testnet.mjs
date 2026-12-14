@@ -1,0 +1,472 @@
+#!/usr/bin/env node
+/**
+ * Deploys the production Vire Protocol 30 Testnet contract suite:
+ *   1. Dedicated `vUSDC` (Testnet USDC) Classic Asset + Stellar Asset Contract (SAC)
+ *   2. Fresh OpenZeppelin Confidential `AllowlistPolicy` + `CompliantToken` wrapping `vUSDC`
+ *      (wired to our shared Protocol 30 Testnet Verifier + Auditor + Factory registries)
+ *   3. Production `VireTreasuryVault` (`soroban-sdk 30.0.0`, CAP-84 `W...` muxed invoicing)
+ *   4. Interactive Testnet Sandbox actors (Company, Customer, Alice, Bob, Charlie) + Auditor
+ *   5. Seeds the canonical pooled-invoicing -> lump-sum shield -> split confidential payroll story
+ *      with REAL UltraHonk proofs verified on-chain!
+ *
+ * Checkpointed: safe to re-run if Testnet RPC briefly resets.
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  Address,
+  Asset,
+  Contract,
+  Keypair,
+  Operation,
+  nativeToScVal,
+  xdr,
+} from "@stellar/stellar-sdk";
+import {
+  ChainClient,
+  CircuitProver,
+  H,
+  STELLAR_TESTNET,
+  VireTransport,
+  VireVaultClient,
+  addressToField,
+  allowUser,
+  auditTransfer,
+  buildRegisterWitness,
+  buildTransferWitness,
+  deployAllowlistAndToken,
+  deriveKeys,
+  fetchEvents,
+  fundWithFriendbot,
+  invokeConfidentialMerge,
+  invokeConfidentialRegister,
+  invokeConfidentialTransfer,
+  keypairSigner,
+  keypairVireSigner,
+  loadCircuit,
+  parseUsdc,
+  pointToBytes,
+  randomScalar,
+  scalarMul,
+  withRpcRetry,
+} from "../packages/vire-sdk/dist/node.js";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const VAULT_WASM_PATH = join(
+  ROOT,
+  "contracts/vire-vault/target/wasm32v1-none/release/vire_vault.wasm",
+);
+const DEPLOY_OUT = join(ROOT, "packages/vire-sdk/src/deployment.testnet.json");
+const CHECKPOINT_PATH = join(ROOT, ".vire-deploy-checkpoint.json");
+
+// Shared Protocol 30 Testnet OpenZeppelin registries (deployed from OpenZeppelin/stellar-contracts@a3725b84,
+// soroban-sdk 30.0.0, with all 6 UltraHonk VKs already registered).
+const SHARED_REGISTRIES = {
+  verifier: "CDBS5MQSTPJCEH3MKSNEFUMYMOCXZNMO4Y7VAVNIG3KQZRVF7OGLJ3IL",
+  auditor: "CC4FLEE3NQS42YAFHMVZV7366KZAZYJZ7CU4CFT6QPKDT6IU2F7C3DIG",
+  factory: "CCEIIY7T2ESFPUVP6GM2RPZNJUWZGGYJGW3GXPSG424LAIRL74YD5TDZ",
+  registryAdminSecret: "SCSAWZUTU4LBN5PNBECPKYOAJMUH4KD33PKWKLGP2U6JSEUBXEHFV4ET",
+};
+
+const { rpcUrl, networkPassphrase, friendbotUrl } = STELLAR_TESTNET;
+const transport = new VireTransport({ rpcUrl, networkPassphrase });
+
+let cp = existsSync(CHECKPOINT_PATH)
+  ? JSON.parse(readFileSync(CHECKPOINT_PATH, "utf8"))
+  : { accounts: {}, contracts: {}, txHashes: {}, seeded: {} };
+const save = () => writeFileSync(CHECKPOINT_PATH, JSON.stringify(cp, null, 2));
+
+async function ensureKp(name) {
+  if (cp.accounts[name]) return Keypair.fromSecret(cp.accounts[name]);
+  const kp = Keypair.random();
+  await fundWithFriendbot(kp.publicKey(), friendbotUrl);
+  cp.accounts[name] = kp.secret();
+  save();
+  console.log(`  ✓ funded ${name}: ${kp.publicKey()}`);
+  return kp;
+}
+
+console.log("🚀 Deploying Vire Production Suite on Stellar Protocol 30 Testnet...\n");
+
+const regAdmin = Keypair.fromSecret(SHARED_REGISTRIES.registryAdminSecret);
+const issuer = await ensureKp("issuer");
+const company = await ensureKp("company");
+const customer = await ensureKp("customer");
+const alice = await ensureKp("alice");
+const bob = await ensureKp("bob");
+const charlie = await ensureKp("charlie");
+
+// 1. Deploy dedicated vUSDC Classic Asset + SAC (7 decimals)
+const vUsdcAsset = new Asset("vUSDC", issuer.publicKey());
+const vUsdcSac = vUsdcAsset.contractId(networkPassphrase);
+if (!cp.contracts.underlyingSac) {
+  await transport.submitOperation(
+    issuer,
+    Operation.createStellarAssetContract({ asset: vUsdcAsset }),
+    "deploy:vUSDC_SAC",
+  );
+  cp.contracts.underlyingSac = vUsdcSac;
+  save();
+  console.log(`  ✓ deployed vUSDC SAC: ${vUsdcSac}`);
+}
+
+// Open vUSDC trustlines for classic G-accounts & mint Testnet vUSDC to Customer ($100,000) & Company ($25,000)
+if (!cp.seeded.trustlinesAndMint) {
+  for (const [label, kp] of [
+    ["company", company],
+    ["customer", customer],
+    ["alice", alice],
+    ["bob", bob],
+    ["charlie", charlie],
+  ]) {
+    await transport.submitOperation(
+      kp,
+      Operation.changeTrust({ asset: vUsdcAsset }),
+      `changeTrust:${label}`,
+    );
+  }
+  const sacContract = new Contract(vUsdcSac);
+  const issuerSigner = keypairVireSigner(issuer.secret(), networkPassphrase);
+  await transport.invokeContract({
+    contractId: vUsdcSac,
+    method: "mint",
+    args: [new Address(customer.publicKey()).toScVal(), nativeToScVal(parseUsdc(100_000), { type: "i128" })],
+    signer: issuerSigner,
+  });
+  await transport.invokeContract({
+    contractId: vUsdcSac,
+    method: "mint",
+    args: [new Address(company.publicKey()).toScVal(), nativeToScVal(parseUsdc(25_000), { type: "i128" })],
+    signer: issuerSigner,
+  });
+  cp.seeded.trustlinesAndMint = true;
+  save();
+  console.log("  ✓ opened vUSDC trustlines & minted $100,000 vUSDC to Customer + $25,000 to Company");
+}
+
+// 2. Register dedicated Vire Auditor Key (auditor_id = 7) on shared Auditor Registry
+const AUDITOR_ID = 7;
+if (!cp.auditorSkHex) {
+  const audSk = randomScalar();
+  const audPub = scalarMul(audSk, H);
+  const regAdminSigner = keypairVireSigner(regAdmin.secret(), networkPassphrase);
+  await transport.invokeContract({
+    contractId: SHARED_REGISTRIES.auditor,
+    method: "register_key",
+    args: [
+      xdr.ScVal.scvU32(AUDITOR_ID),
+      xdr.ScVal.scvBytes(new Uint8Array(pointToBytes(audPub))),
+      new Address(regAdmin.publicKey()).toScVal(),
+    ],
+    signer: regAdminSigner,
+  });
+  cp.auditorSkHex = audSk.toString(16).padStart(64, "0");
+  cp.auditorPubHex = Buffer.from(pointToBytes(audPub)).toString("hex");
+  save();
+  console.log(`  ✓ registered Vire Auditor View Key (auditor_id=${AUDITOR_ID})`);
+}
+const auditorSk = BigInt("0x" + cp.auditorSkHex);
+const auditorPub = scalarMul(auditorSk, H);
+
+// 3. Deploy Vire AllowlistPolicy + CompliantToken (wrapping vUSDC SAC, sac_passthrough: false)
+const companyChainSigner = keypairSigner(company.secret(), networkPassphrase);
+const companyVireSigner = keypairVireSigner(company.secret(), networkPassphrase);
+const customerVireSigner = keypairVireSigner(customer.secret(), networkPassphrase);
+const aliceVireSigner = keypairVireSigner(alice.secret(), networkPassphrase);
+const bobVireSigner = keypairVireSigner(bob.secret(), networkPassphrase);
+const charlieVireSigner = keypairVireSigner(charlie.secret(), networkPassphrase);
+
+const chainClient = new ChainClient({
+  rpcUrl,
+  networkPassphrase,
+  contracts: {
+    token: cp.contracts.confidentialToken ?? "",
+    verifier: SHARED_REGISTRIES.verifier,
+    auditor: SHARED_REGISTRIES.auditor,
+  },
+});
+
+if (!cp.contracts.confidentialToken) {
+  const wiring = {
+    factory: SHARED_REGISTRIES.factory,
+    underlying: vUsdcSac,
+    verifier: SHARED_REGISTRIES.verifier,
+    auditor: SHARED_REGISTRIES.auditor,
+  };
+  const salt = Math.floor(Math.random() * 1_000_000_000);
+  const deployed = await withRpcRetry("deployAllowlistAndToken", () =>
+    deployAllowlistAndToken(
+      chainClient,
+      companyChainSigner,
+      wiring,
+      {
+        policyAdmin: company.publicKey(),
+        policyManager: company.publicKey(),
+        tokenAdmin: company.publicKey(),
+        sacPassthrough: false,
+      },
+      salt,
+    ),
+  );
+  cp.contracts.allowlist = deployed.policy;
+  cp.contracts.confidentialToken = deployed.token;
+  save();
+  console.log(`  ✓ deployed Vire AllowlistPolicy: ${deployed.policy}`);
+  console.log(`  ✓ deployed Vire Confidential vUSDC Token: ${deployed.token}`);
+}
+chainClient.cfg.contracts.token = cp.contracts.confidentialToken;
+
+// 4. Upload & Deploy production VireTreasuryVault (soroban-sdk 30.0.0)
+if (!cp.contracts.vault) {
+  const vaultWasm = readFileSync(VAULT_WASM_PATH);
+  const up = await transport.submitOperation(
+    company,
+    Operation.uploadContractWasm({ wasm: vaultWasm }),
+    "upload:vire_vault",
+  );
+  const wasmHash = Buffer.from(up.returnValue.bytes.toBytes());
+  const dep = await transport.submitOperation(
+    company,
+    Operation.createCustomContract({
+      address: new Address(company.publicKey()),
+      wasmHash,
+      constructorArgs: [
+        new Address(company.publicKey()).toScVal(),
+        new Address(company.publicKey()).toScVal(),
+        new Address(vUsdcSac).toScVal(),
+        new Address(cp.contracts.confidentialToken).toScVal(),
+      ],
+      salt: Buffer.from(Keypair.random().rawPublicKey()),
+    }),
+    "create:vire_vault",
+  );
+  cp.contracts.vault = Address.fromScVal(dep.returnValue).toString();
+  save();
+  console.log(`  ✓ deployed VireTreasuryVault (SDK 30): ${cp.contracts.vault}`);
+}
+
+// 5. Allowlist Vault, Company, Alice, Bob, Charlie
+if (!cp.seeded.allowlisted) {
+  for (const who of [
+    cp.contracts.vault,
+    company.publicKey(),
+    alice.publicKey(),
+    bob.publicKey(),
+    charlie.publicKey(),
+  ]) {
+    await withRpcRetry(`allow:${who.slice(0, 6)}`, () =>
+      allowUser(chainClient, companyChainSigner, cp.contracts.allowlist, who, company.publicKey()),
+    );
+  }
+  cp.seeded.allowlisted = true;
+  save();
+  console.log("  ✓ allowlisted Vault, Company, Alice, Bob, and Charlie");
+}
+
+// Record startLedger right before confidential registrations & seed invoices
+if (!cp.startLedger) {
+  cp.startLedger = await withRpcRetry("latestLedger", () => chainClient.latestLedger());
+  save();
+}
+
+// 6. Generate deterministic confidential Grumpkin keys & register Company + Employees on-chain
+const addrF = addressToField(cp.contracts.confidentialToken);
+for (const name of ["company", "alice", "bob", "charlie"]) {
+  if (!cp.accounts[name + "ConfSkHex"]) {
+    cp.accounts[name + "ConfSkHex"] = randomScalar().toString(16).padStart(64, "0");
+    save();
+  }
+}
+const keys = {
+  company: deriveKeys(BigInt("0x" + cp.accounts.companyConfSkHex), addrF),
+  alice: deriveKeys(BigInt("0x" + cp.accounts.aliceConfSkHex), addrF),
+  bob: deriveKeys(BigInt("0x" + cp.accounts.bobConfSkHex), addrF),
+  charlie: deriveKeys(BigInt("0x" + cp.accounts.charlieConfSkHex), addrF),
+};
+
+const regProver = new CircuitProver(loadCircuit("register"));
+for (const [label, kp, signer, k] of [
+  ["company", company, companyVireSigner, keys.company],
+  ["alice", alice, aliceVireSigner, keys.alice],
+  ["bob", bob, bobVireSigner, keys.bob],
+  ["charlie", charlie, charlieVireSigner, keys.charlie],
+]) {
+  if (cp.txHashes[`register_${label}`]) continue;
+  const w = buildRegisterWitness(k, kp.publicKey());
+  const { proof } = await regProver.prove(w.inputs);
+  const res = await invokeConfidentialRegister({
+    transport,
+    tokenContractId: cp.contracts.confidentialToken,
+    signer,
+    account: kp.publicKey(),
+    auditorId: AUDITOR_ID,
+    witness: w,
+    proof,
+  });
+  cp.txHashes[`register_${label}`] = res.hash;
+  save();
+  console.log(`  ✓ registered ${label} on ConfidentialToken (${res.cpuInsns?.toLocaleString()} CPU) tx: ${res.hash}`);
+}
+await regProver.destroy();
+
+// 7. Seed the Canonical Flagship Story on Live Protocol 30 Testnet:
+//    3 Pooled Invoices (#1001=$3,500 RAW W-SAC, #1002=$6,500 Hosted, #1003=$5,000 Hosted) = $15,000
+//    -> Lump-Sum Proofless Shield ($12,000) leaving $3,000 operating reserve
+//    -> Split Confidential Payroll: Alice ($5,500), Bob ($4,000), Charlie ($2,500)
+const vault = new VireVaultClient({
+  transport,
+  vaultId: cp.contracts.vault,
+  underlyingSac: vUsdcSac,
+});
+
+const dueAt = Math.floor(Date.now() / 1000) + 86400 * 30;
+if (!cp.seeded.invoices) {
+  await vault.createInvoice({ invoiceId: 1001, expectedAmount: parseUsdc(3500), dueAt, memo: "Q4 API Platform Retainer — Northstar Corp", signer: companyVireSigner });
+  await vault.createInvoice({ invoiceId: 1002, expectedAmount: parseUsdc(6500), dueAt, memo: "Protocol 30 Audit & Settlement Integration — Northstar Corp", signer: companyVireSigner });
+  await vault.createInvoice({ invoiceId: 1003, expectedAmount: parseUsdc(5000), dueAt, memo: "Dedicated Node SLA (Dec 2026) — Northstar Corp", signer: companyVireSigner });
+
+  // #1001 paid via RAW universal SAC transfer directly to CAP-84 W-address!
+  const r1 = await vault.payInvoiceRawSac({ invoiceId: 1001, amount: parseUsdc(3500), signer: customerVireSigner });
+  // #1002 & #1003 paid via hosted VireVault.pay_invoice(W-address)!
+  const r2 = await vault.payInvoiceHosted({ invoiceId: 1002, amount: parseUsdc(6500), signer: customerVireSigner });
+  const r3 = await vault.payInvoiceHosted({ invoiceId: 1003, amount: parseUsdc(5000), signer: customerVireSigner });
+  cp.txHashes.invoice1001RawSac = r1.hash;
+  cp.txHashes.invoice1002Hosted = r2.hash;
+  cp.txHashes.invoice1003Hosted = r3.hash;
+  cp.seeded.invoices = true;
+  save();
+  console.log("  ✓ seeded 3 pooled CAP-84 W-address invoices ($3,500 RAW SAC + $6,500 Hosted + $5,000 Hosted = $15,000 vUSDC)");
+}
+
+if (!cp.txHashes.shieldBatch1) {
+  const s = await vault.shieldToPayroll({
+    amount: parseUsdc(12_000),
+    invoiceIds: [1001, 1002, 1003],
+    signer: companyVireSigner,
+  });
+  cp.txHashes.shieldBatch1 = s.hash;
+  const m = await invokeConfidentialMerge({
+    transport,
+    tokenContractId: cp.contracts.confidentialToken,
+    signer: companyVireSigner,
+    account: company.publicKey(),
+  });
+  cp.txHashes.companyMerge1 = m.hash;
+  save();
+  console.log(`  ✓ prooflessly shielded $12,000.00 lump-sum payroll batch + merged (${s.cpuInsns?.toLocaleString()} CPU)`);
+}
+
+if (!cp.seeded.payrollRun1) {
+  const txProver = new CircuitProver(loadCircuit("transfer"));
+  let curV = parseUsdc(12_000);
+  let curR = 0n;
+
+  for (const [label, empKp, empKeys, amtUsdc] of [
+    ["alice", alice, keys.alice, 5500],
+    ["bob", bob, keys.bob, 4000],
+    ["charlie", charlie, keys.charlie, 2500],
+  ]) {
+    const amt = parseUsdc(amtUsdc);
+    const w = buildTransferWitness({
+      keys: keys.company,
+      v: curV,
+      r: curR,
+      amount: amt,
+      pvkB: empKeys.PVK,
+      kAudR: auditorPub,
+      kAudS: auditorPub,
+    });
+    const { proof } = await txProver.prove(w.inputs);
+    const res = await invokeConfidentialTransfer({
+      transport,
+      tokenContractId: cp.contracts.confidentialToken,
+      signer: companyVireSigner,
+      from: company.publicKey(),
+      to: empKp.publicKey(),
+      witness: w,
+      proof,
+    });
+    cp.txHashes[`payroll_${label}`] = res.hash;
+    curV = w.next.v;
+    curR = w.next.r;
+    save();
+    console.log(`  ✓ paid ${label} $${amtUsdc}.00 privately via UltraHonk (${res.cpuInsns?.toLocaleString()} CPU) tx: ${res.hash}`);
+  }
+  await txProver.destroy();
+  cp.seeded.payrollRun1 = true;
+  save();
+}
+
+// Verify Auditor decrypts all 3 seeded payouts accurately!
+const { events } = await fetchEvents(chainClient, { startLedger: cp.startLedger });
+const transfers = events.filter((e) => e.type === "transfer");
+const decryptedTotal = transfers.reduce((acc, ev) => acc + auditTransfer(auditorSk, ev).amount, 0n);
+console.log(`  ✓ Auditor decrypted ${transfers.length} confidential payroll txs totaling $${Number(decryptedTotal) / 1e7}.00`);
+
+const manifest = {
+  network: "testnet",
+  protocolVersion: 30,
+  rpcUrl,
+  networkPassphrase,
+  friendbotUrl,
+  startLedger: cp.startLedger,
+  auditorId: AUDITOR_ID,
+  contracts: {
+    underlyingAssetCode: "vUSDC",
+    underlyingIssuer: issuer.publicKey(),
+    underlyingSac: vUsdcSac,
+    verifier: SHARED_REGISTRIES.verifier,
+    auditor: SHARED_REGISTRIES.auditor,
+    factory: SHARED_REGISTRIES.factory,
+    allowlist: cp.contracts.allowlist,
+    confidentialToken: cp.contracts.confidentialToken,
+    vault: cp.contracts.vault,
+  },
+  // Public Testnet Interactive Sandbox accounts (strictly Testnet-only demo actors)
+  sandbox: {
+    company: {
+      name: "Meridian Labs Treasury",
+      publicKey: company.publicKey(),
+      secretKey: company.secret(),
+      confidentialSkHex: cp.accounts.companyConfSkHex,
+    },
+    customer: {
+      name: "Northstar Corp",
+      publicKey: customer.publicKey(),
+      secretKey: customer.secret(),
+    },
+    employees: [
+      {
+        name: "Alice Chen",
+        role: "Staff Engineer",
+        publicKey: alice.publicKey(),
+        secretKey: alice.secret(),
+        confidentialSkHex: cp.accounts.aliceConfSkHex,
+      },
+      {
+        name: "Bob Rivera",
+        role: "Product Designer",
+        publicKey: bob.publicKey(),
+        secretKey: bob.secret(),
+        confidentialSkHex: cp.accounts.bobConfSkHex,
+      },
+      {
+        name: "Charlie Studio",
+        role: "Design Contractor",
+        publicKey: charlie.publicKey(),
+        secretKey: charlie.secret(),
+        confidentialSkHex: cp.accounts.charlieConfSkHex,
+      },
+    ],
+    auditor: {
+      auditorId: AUDITOR_ID,
+      publicKeyHex: cp.auditorPubHex,
+      viewKeyHex: cp.auditorSkHex,
+    },
+  },
+  seedTxHashes: cp.txHashes,
+};
+
+writeFileSync(DEPLOY_OUT, JSON.stringify(manifest, null, 2) + "\n");
+console.log(`\n✅ Wrote live Testnet deployment manifest -> ${DEPLOY_OUT}`);

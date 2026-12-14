@@ -1,0 +1,25 @@
+{
+  "name": "vire-stellar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vire: Confidential Business Payouts & Protocol 30 Muxed Invoicing on Stellar",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "test:contracts": "cargo test --manifest-path contracts/vire-vault/Cargo.toml",
+    "build:contracts": "stellar contract build --manifest-path contracts/vire-vault/Cargo.toml",
+    "archive:contract": "stellar contract build archive --dry-run",
+    "build:sdk": "npm --workspace @vire/sdk run build",
+    "copy:assets": "node scripts/copy-wasm-assets.mjs",
+    "deploy:testnet": "node scripts/deploy-testnet.mjs",
+    "verify": "npm run build:sdk && node scripts/verify.mjs",
+    "dev": "npm run copy:assets && npm --workspace @vire/web run dev",
+    "build": "npm run build:sdk && npm run copy:assets && npm --workspace @vire/web run build"
+  }
+}

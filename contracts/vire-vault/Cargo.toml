@@ -1,0 +1,26 @@
+[package]
+name = "vire-vault"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Vire Treasury Vault: Protocol 30 CAP-84 muxed contract invoicing bridged prooflessly to OpenZeppelin Confidential Tokens"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = "30.0.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+proptest = "1"
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
