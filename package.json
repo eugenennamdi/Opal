@@ -2,7 +2,25 @@
   "name": "vire-stellar",
   "version": "0.1.0",
   "private": true,
-  "description": "Vire: Confidential Business Payouts & Protocol 30 Muxed Invoicing on Stellar",
+  "license": "MIT",
+  "description": "Confidential business treasury and Protocol 30 CAP-84 muxed invoicing infrastructure on Stellar",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eugenennamdi/Vire.git"
+  },
+  "homepage": "https://github.com/eugenennamdi/Vire#readme",
+  "keywords": [
+    "stellar",
+    "soroban",
+    "protocol-30",
+    "confidential-tokens",
+    "zero-knowledge",
+    "ultrahonk",
+    "noir",
+    "muxed-addresses",
+    "treasury",
+    "payroll"
+  ],
   "type": "module",
   "workspaces": [
     "packages/*",

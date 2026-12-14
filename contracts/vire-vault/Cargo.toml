@@ -3,6 +3,7 @@ name = "vire-vault"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
+repository = "https://github.com/eugenennamdi/Vire"
 description = "Vire Treasury Vault: Protocol 30 CAP-84 muxed contract invoicing bridged prooflessly to OpenZeppelin Confidential Tokens"
 
 [lib]
