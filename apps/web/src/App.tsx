@@ -5,12 +5,20 @@ import {
   Buildings,
   Eye,
   Fingerprint,
+  LockSimple,
+  MagnifyingGlass,
   Receipt,
   UserCircle,
 } from "@phosphor-icons/react";
-import { STELLAR_TESTNET, type ConnectedPasskeyWallet, type TransferEvent } from "@vire/sdk";
+import {
+  STELLAR_TESTNET,
+  exportAuditCsv,
+  type ConnectedPasskeyWallet,
+  type TransferEvent,
+} from "@vire/sdk";
 import {
   vireRuntime,
+  type InvoiceRecord,
   type ProofOfIncomeArtifact,
   type WorkspaceSnapshot,
 } from "./lib/vire-runtime";
@@ -23,30 +31,33 @@ import {
   WorkspaceSkeleton,
   type SegmentOption,
 } from "./components/ui/primitives";
+import { CommandMenu } from "./components/CommandMenu";
 import { CompanyView } from "./components/CompanyView";
 import { CustomerView } from "./components/CustomerView";
 import { EmployeeView } from "./components/EmployeeView";
 import { AuditorView } from "./components/AuditorView";
 import { PasskeyModal } from "./components/PasskeyModal";
+import { cn } from "./lib/utils";
 
 type RoleTab = "company" | "customer" | "employee" | "auditor";
 
-const TABS: readonly SegmentOption<RoleTab>[] = [
-  { id: "company", label: "Treasury", icon: <Buildings size={14} weight="regular" />, shortcut: "1" },
-  { id: "customer", label: "Customer", icon: <Receipt size={14} weight="regular" />, shortcut: "2" },
-  { id: "employee", label: "Employee", icon: <UserCircle size={14} weight="regular" />, shortcut: "3" },
-  { id: "auditor", label: "Auditor", icon: <Eye size={14} weight="regular" />, shortcut: "4" },
+const MOBILE_TABS: readonly SegmentOption<RoleTab>[] = [
+  { id: "company", label: "Treasury" },
+  { id: "customer", label: "Customer" },
+  { id: "employee", label: "Employee" },
+  { id: "auditor", label: "Auditor" },
 ];
 
 export function App() {
   const [tab, setTab] = useState<RoleTab>("company");
-  const [keyboardNav, setKeyboardNav] = useState(false);
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [auditorKey, setAuditorKey] = useState("");
   const [passkeyOpen, setPasskeyOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [inspectedInvoice, setInspectedInvoice] = useState<InvoiceRecord | null>(null);
   const [connectedPasskey, setConnectedPasskey] = useState<ConnectedPasskeyWallet | null>(null);
 
   const proverCaps = getBrowserProverCapabilities();
@@ -81,10 +92,15 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Emil rule: keyboard-initiated navigation has 0ms animation lag
+  // Global keyboard shortcuts: Cmd/Ctrl+K (Command Menu) and 1-4 (instant workspace switch)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || passkeyOpen) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || passkeyOpen || commandOpen) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -102,19 +118,11 @@ export function App() {
         "4": "auditor",
       };
       const next = map[e.key];
-      if (next) {
-        setKeyboardNav(true);
-        setTab(next);
-      }
+      if (next) setTab(next);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [passkeyOpen]);
-
-  const handleTabClick = (next: RoleTab) => {
-    setKeyboardNav(false);
-    setTab(next);
-  };
+  }, [passkeyOpen, commandOpen]);
 
   const runAction = async (
     label: string,
@@ -245,7 +253,8 @@ export function App() {
     try {
       const out = await vireRuntime.generateProofOfIncome({
         ...p,
-        onProgress: (step) => toast.loading("Generating ZK Proof of Income", { id: toastId, description: step }),
+        onProgress: (step) =>
+          toast.loading("Generating ZK Proof of Income", { id: toastId, description: step }),
       });
       const bytes = Math.floor(out.bundle.proof.replace(/^0x/, "").length / 2);
       toast.success(`ZK Proof of Income ready for ${out.employeeName}`, {
@@ -265,8 +274,70 @@ export function App() {
     }
   };
 
+  const handleExportCsv = () => {
+    if (!snapshot) return;
+    const csv = exportAuditCsv(snapshot.report, snapshot.addressLabels);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `vire-reconciliation-ledger-${snapshot.latestLedger}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Exported reconciled ledger CSV");
+  };
+
+  const auditorUnlocked = Boolean(snapshot?.report.totals.auditorUnlocked);
+
+  const navItems: Array<{
+    id: RoleTab;
+    label: string;
+    shortcut: string;
+    icon: React.ReactNode;
+    meta?: React.ReactNode;
+  }> = [
+    {
+      id: "company",
+      label: "Treasury",
+      shortcut: "1",
+      icon: <Buildings size={15} weight={tab === "company" ? "fill" : "regular"} />,
+      meta: snapshot ? (
+        <span className="font-mono text-[10.5px] text-[#7A7974]">{snapshot.invoices.length}</span>
+      ) : null,
+    },
+    {
+      id: "customer",
+      label: "Customer Checkout",
+      shortcut: "2",
+      icon: <Receipt size={15} weight={tab === "customer" ? "fill" : "regular"} />,
+    },
+    {
+      id: "employee",
+      label: "Employee Portal",
+      shortcut: "3",
+      icon: <UserCircle size={15} weight={tab === "employee" ? "fill" : "regular"} />,
+      meta: snapshot ? (
+        <span className="font-mono text-[10.5px] text-[#7A7974]">{snapshot.employees.length}</span>
+      ) : null,
+    },
+    {
+      id: "auditor",
+      label: "Auditor X-Ray",
+      shortcut: "4",
+      icon: <Eye size={15} weight={tab === "auditor" ? "fill" : "regular"} />,
+      meta: (
+        <span
+          className={cn(
+            "h-1.5 w-1.5 rounded-full",
+            auditorUnlocked ? "bg-[#0E6F4E]" : "bg-[#B42318]/70",
+          )}
+        />
+      ),
+    },
+  ];
+
   return (
-    <div className="relative min-h-dvh bg-[#F8F8F6] text-[#141413]">
+    <div className="relative min-h-dvh bg-[#F1F0EB] text-[#141413]">
       <div className="vire-grain" aria-hidden="true" />
 
       <a
@@ -276,7 +347,6 @@ export function App() {
         Skip to content
       </a>
 
-      {/* Emil Kowalski Sonner Toaster — styled to Vire warm obsidian surface tokens */}
       <Toaster
         position="bottom-right"
         closeButton
@@ -288,172 +358,323 @@ export function App() {
             border: "1px solid rgba(20, 20, 19, 0.09)",
             borderRadius: "10px",
             boxShadow:
-              "0 8px 24px -4px rgba(20, 20, 19, 0.1), 0 2px 6px -1px rgba(20, 20, 19, 0.04)",
+              "0 8px 24px -4px rgba(20, 20, 19, 0.12), 0 2px 6px -1px rgba(20, 20, 19, 0.04)",
           },
         }}
       />
 
-      {/* Quiet Single-Line Studio Header */}
-      <header className="sticky top-0 z-30 border-b border-[#141413]/[0.07] bg-[#F8F8F6]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-4 px-4 sm:px-6">
-          {/* Left: Brand + quiet network pulse */}
-          <div className="flex shrink-0 items-center gap-2.5">
-            <VireMark />
-            <div className="flex items-baseline gap-2 whitespace-nowrap">
-              <span className="text-[15px] font-semibold tracking-[-0.025em] text-[#141413]">
-                Vire
-              </span>
-              <span className="hidden items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-[#7A7974] sm:inline-flex">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0E6F4E]" />
-                Protocol 30
-              </span>
-            </div>
-          </div>
-
-          {/* Center: Emil clip-path dual-layer role switcher */}
-          <SegmentedControl
-            ariaLabel="Workspace perspective"
-            options={TABS}
-            value={tab}
-            onChange={handleTabClick}
-            instant={keyboardNav}
-            className="hidden md:inline-flex"
-          />
-
-          {/* Right: Quiet Sync + Passkey CTA */}
+      {/* Mobile Top Bar (< lg) */}
+      <header className="sticky top-0 z-30 border-b border-[#141413]/[0.07] bg-[#F1F0EB]/90 px-4 py-2.5 backdrop-blur-md lg:hidden">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
+            <VireMark />
+            <span className="text-[15px] font-semibold tracking-[-0.025em]">Vire</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7A7974]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0E6F4E]" />
+              Protocol 30
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => void refresh()}
-              disabled={loading || syncing || busy}
-              title="Re-sync state directly from Stellar Protocol 30 Testnet RPC"
-              aria-label="Sync Stellar Testnet state"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Open command menu"
               className="px-2"
             >
-              <ArrowsClockwise
-                size={15}
-                weight="bold"
-                className={syncing || loading ? "vire-spin-fast text-[#141413]" : "text-[#52514D]"}
-              />
-              <span className="hidden sm:inline text-[#52514D]">Sync</span>
+              <MagnifyingGlass size={15} weight="bold" />
             </Button>
-
             <Button
               type="button"
               variant={connectedPasskey ? "secondary" : "default"}
               size="sm"
               onClick={() => setPasskeyOpen(true)}
             >
-              <Fingerprint
-                size={14}
-                weight="bold"
-                className={connectedPasskey ? "text-[#0E6F4E]" : undefined}
-              />
-              <span>{connectedPasskey ? "Passkey active" : "Passkey"}</span>
+              <Fingerprint size={14} weight="bold" />
+              <span>Passkey</span>
             </Button>
           </div>
         </div>
-
-        {/* Mobile Role Bar */}
-        <div className="border-t border-[#141413]/[0.06] px-4 py-2 md:hidden">
+        <div className="mt-2.5">
           <SegmentedControl
             ariaLabel="Workspace perspective"
-            options={TABS}
+            options={MOBILE_TABS}
             value={tab}
-            onChange={handleTabClick}
-            instant={keyboardNav}
+            onChange={setTab}
             className="w-full"
           />
         </div>
       </header>
 
-      {/* Main Content */}
-      <main id="main-content" className="mx-auto max-w-[1120px] px-4 pb-16 pt-10 sm:px-6">
-        {loading || !snapshot ? (
-          <WorkspaceSkeleton />
-        ) : (
-          <>
-            {tab === "company" && (
-              <CompanyView
-                snapshot={snapshot}
-                busy={busy}
-                onCreateInvoice={handleCreateInvoice}
-                onShield={handleShield}
-                onPayEmployee={handlePayEmployee}
-              />
-            )}
-            {tab === "customer" && (
-              <CustomerView snapshot={snapshot} busy={busy} onPayInvoice={handlePayInvoice} />
-            )}
-            {tab === "employee" && (
-              <EmployeeView
-                snapshot={snapshot}
-                busy={busy}
-                onWithdraw={handleWithdrawEmployee}
-                onGenerateProofOfIncome={handleGenerateProofOfIncome}
-                onVerifyProofOfIncome={(artifact) => vireRuntime.verifyProofOfIncome(artifact)}
-              />
-            )}
-            {tab === "auditor" && (
-              <AuditorView
-                snapshot={snapshot}
-                auditorKeyInput={auditorKey}
-                onApplyAuditorKey={async (hex) => {
-                  setAuditorKey(hex);
-                  await refresh(hex);
-                }}
-                onClearAuditorKey={async () => {
-                  setAuditorKey("");
-                  await refresh("");
-                }}
-              />
-            )}
-          </>
-        )}
-      </main>
+      {/* Desktop Inset Workspace Frame (Linear × Mercury × shadcn inset shell) */}
+      <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col lg:flex-row lg:p-2.5 lg:gap-2.5">
+        {/* Left Architectural Workspace Rail (sticky full-height like Linear / Mercury) */}
+        <aside className="hidden w-[236px] shrink-0 flex-col justify-between px-2 py-2.5 lg:sticky lg:top-2.5 lg:flex lg:h-[calc(100dvh-20px)]">
+          <div className="space-y-5">
+            {/* Brand + Entity Switcher Header */}
+            <div className="flex items-center justify-between px-2">
+              <div className="flex items-center gap-2.5">
+                <VireMark />
+                <div className="leading-tight">
+                  <p className="text-[14.5px] font-semibold tracking-[-0.025em] text-[#141413]">
+                    Vire
+                  </p>
+                  <p className="text-[11px] text-[#7A7974]">Meridian Labs</p>
+                </div>
+              </div>
+              <span
+                title="Live Stellar Protocol 30 Testnet"
+                className="inline-flex items-center gap-1 rounded-[6px] bg-white/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#52514D] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#0E6F4E]" />
+                P30
+              </span>
+            </div>
 
-      {/* Quiet Architectural Footer */}
-      <footer className="border-t border-[#141413]/[0.07]">
-        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-4 px-4 py-5 text-[11.5px] text-[#7A7974] sm:px-6">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="font-medium text-[#52514D]">Protocol 30 Testnet</span>
-            {snapshot && (
+            {/* Global ⌘K Command Trigger */}
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              className="vire-press flex w-full cursor-pointer items-center justify-between rounded-[8px] bg-white/75 px-2.5 py-2 text-xs text-[#7A7974] shadow-[0_0_0_1px_rgba(20,20,19,0.07),0_1px_2px_rgba(20,20,19,0.02)] hover:bg-white hover:text-[#141413]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <MagnifyingGlass size={13} weight="bold" />
+                <span>Jump or search…</span>
+              </span>
+              <kbd className="rounded bg-[#F1F0EB] px-1.5 py-0.5 font-mono text-[10px] text-[#52514D]">
+                ⌘K
+              </kbd>
+            </button>
+
+            {/* Primary Perspective Navigation */}
+            <nav aria-label="Workspace navigation" className="space-y-1">
+              <p className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[#8A8983]">
+                Workspace
+              </p>
+              {navItems.map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "vire-press group flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-2 text-[13px] font-medium",
+                      active
+                        ? "bg-white text-[#141413] shadow-[0_0_0_1px_rgba(20,20,19,0.07),0_1px_3px_rgba(20,20,19,0.04)]"
+                        : "text-[#52514D] hover:bg-[#141413]/[0.045] hover:text-[#141413]",
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span className={active ? "text-[#141413]" : "text-[#7A7974] group-hover:text-[#141413]"}>
+                        {item.icon}
+                      </span>
+                      <span>{item.label}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center justify-end">
+                      {item.meta && (
+                        <span className="inline-flex items-center group-hover:hidden">
+                          {item.meta}
+                        </span>
+                      )}
+                      <kbd
+                        className={cn(
+                          "hidden rounded bg-[#EFECE6] px-1.5 py-px font-mono text-[10px] text-[#52514D] group-hover:inline-flex",
+                          !item.meta && "opacity-0 group-hover:opacity-100",
+                        )}
+                      >
+                        {item.shortcut}
+                      </kbd>
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Integrated Trust Architecture & Protocol 30 Telemetry */}
+            <div className="space-y-2 border-t border-[#141413]/[0.07] pt-4">
+              <p className="px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[#8A8983]">
+                Protocol 30 Infra
+              </p>
+              <div className="space-y-2 rounded-[10px] bg-white/55 p-3 text-[11px] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]">
+                {snapshot ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#7A7974]">Vault</span>
+                      <CopyChip
+                        value={snapshot.deployment.contracts.vault}
+                        display={`${snapshot.deployment.contracts.vault.slice(0, 5)}…${snapshot.deployment.contracts.vault.slice(-4)}`}
+                        explorerKind="contract"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#7A7974]">Token</span>
+                      <CopyChip
+                        value={snapshot.deployment.contracts.confidentialToken}
+                        display={`${snapshot.deployment.contracts.confidentialToken.slice(0, 5)}…${snapshot.deployment.contracts.confidentialToken.slice(-4)}`}
+                        explorerKind="contract"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-[#141413]/[0.06] pt-2 font-mono text-[10.5px]">
+                      <span className="text-[#7A7974]">Ledger</span>
+                      <span className="tabular-nums text-[#141413]">#{snapshot.latestLedger}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
+                      <span className="text-[#7A7974]">Prover</span>
+                      <span className={proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : "text-[#7A7974]"}>
+                        {proverCaps.crossOriginIsolated ? `WASM · ${proverCaps.threads}T` : "WASM · 1T"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
+                      <span className="text-[#7A7974]">Relay</span>
+                      <span className="text-[#52514D]">
+                        {snapshot.submissionMode === "relayer" ? "OZ Channels" : "Direct RPC"}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="vire-skeleton h-3 w-full rounded" />
+                    <div className="vire-skeleton h-3 w-4/5 rounded" />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Rail Controls: Passkey Smart Account + Sync */}
+          <div className="space-y-2 pt-4">
+            <button
+              type="button"
+              onClick={() => setPasskeyOpen(true)}
+              className="vire-press flex w-full cursor-pointer items-center justify-between rounded-[9px] bg-[#141413] px-3 py-2.5 text-left text-xs text-[#F8F8F6] shadow-[0_1px_3px_rgba(20,20,19,0.2)] hover:bg-[#262623]"
+            >
+              <span className="flex items-center gap-2 font-medium">
+                <Fingerprint
+                  size={15}
+                  weight="bold"
+                  className={connectedPasskey ? "text-[#34D399]" : "text-[#F8F8F6]"}
+                />
+                <span>{connectedPasskey ? "Passkey active" : "Passkey wallet"}</span>
+              </span>
+              <LockSimple size={12} weight="bold" className="text-[#8A8983]" />
+            </button>
+
+            <button
+              type="button"
+              disabled={loading || syncing || busy}
+              onClick={() => void refresh()}
+              className="vire-press flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[11.5px] font-medium text-[#7A7974] hover:bg-[#141413]/[0.045] hover:text-[#141413] disabled:opacity-40"
+            >
+              <ArrowsClockwise
+                size={13}
+                weight="bold"
+                className={syncing || loading ? "vire-spin-fast text-[#141413]" : undefined}
+              />
+              <span>{syncing ? "Syncing events…" : "Re-sync Testnet RPC"}</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* Elevated Floating Inset Main Workspace Canvas */}
+        <main
+          id="main-content"
+          className="vire-inset-canvas flex flex-1 flex-col lg:rounded-[16px]"
+        >
+          <div className="mx-auto w-full max-w-[1060px] flex-1 px-5 pb-14 pt-8 sm:px-8 lg:px-10 lg:pt-9">
+            {loading || !snapshot ? (
+              <WorkspaceSkeleton />
+            ) : (
               <>
-                <span className="inline-flex items-center gap-1.5">
-                  <span>Vault</span>
-                  <CopyChip value={snapshot.deployment.contracts.vault} explorerKind="contract" />
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span>Confidential vUSDC</span>
-                  <CopyChip
-                    value={snapshot.deployment.contracts.confidentialToken}
-                    explorerKind="contract"
+                {tab === "company" && (
+                  <CompanyView
+                    snapshot={snapshot}
+                    busy={busy}
+                    inspectedInvoice={inspectedInvoice}
+                    onInspectInvoice={setInspectedInvoice}
+                    onOpenAuditor={() => setTab("auditor")}
+                    onCreateInvoice={handleCreateInvoice}
+                    onShield={handleShield}
+                    onPayEmployee={handlePayEmployee}
                   />
-                </span>
-                <span className="hidden items-center gap-1.5 lg:inline-flex">
-                  <span>Verifier</span>
-                  <CopyChip value={snapshot.deployment.contracts.verifier} explorerKind="contract" />
-                </span>
+                )}
+                {tab === "customer" && (
+                  <CustomerView snapshot={snapshot} busy={busy} onPayInvoice={handlePayInvoice} />
+                )}
+                {tab === "employee" && (
+                  <EmployeeView
+                    snapshot={snapshot}
+                    busy={busy}
+                    onWithdraw={handleWithdrawEmployee}
+                    onGenerateProofOfIncome={handleGenerateProofOfIncome}
+                    onVerifyProofOfIncome={(artifact) => vireRuntime.verifyProofOfIncome(artifact)}
+                  />
+                )}
+                {tab === "auditor" && (
+                  <AuditorView
+                    snapshot={snapshot}
+                    auditorKeyInput={auditorKey}
+                    onApplyAuditorKey={async (hex) => {
+                      setAuditorKey(hex);
+                      await refresh(hex);
+                    }}
+                    onClearAuditorKey={async () => {
+                      setAuditorKey("");
+                      await refresh("");
+                    }}
+                  />
+                )}
               </>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#7A7974]">
-            {snapshot && <span>Ledger #{snapshot.latestLedger}</span>}
-            <span aria-hidden="true">·</span>
-            <span>
-              {snapshot?.submissionMode === "relayer" ? "Gasless Relayer" : "Direct RPC"}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className={proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : undefined}>
-              WASM Isolation: {proverCaps.crossOriginIsolated ? `ON (${proverCaps.threads} threads)` : "Single-thread"}
-            </span>
-          </div>
-        </div>
-      </footer>
+          {/* Quiet Inset Canvas Footer */}
+          <footer className="border-t border-[#141413]/[0.06] px-5 py-4 text-[11px] text-[#8A8983] sm:px-8 lg:px-10">
+            <div className="mx-auto flex max-w-[1060px] flex-wrap items-center justify-between gap-3">
+              <span>
+                Vire · Confidential Business Treasury & CAP-84 Muxed Invoicing on Stellar Protocol 30
+              </span>
+              <span className="font-mono">
+                Zero backend DB · Client-side Noir UltraHonk · WASM Isolation:{" "}
+                <span className={proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : undefined}>
+                  {proverCaps.crossOriginIsolated ? `ON (${proverCaps.threads} threads)` : "OFF"}
+                </span>
+              </span>
+            </div>
+          </footer>
+        </main>
+      </div>
 
+      {/* Zero-Latency ⌘K Command Palette */}
+      <CommandMenu
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        snapshot={snapshot}
+        auditorUnlocked={auditorUnlocked}
+        onNavigate={(next) => setTab(next)}
+        onToggleAuditor={() => {
+          setTab("auditor");
+          if (auditorUnlocked) {
+            setAuditorKey("");
+            void refresh("");
+          } else if (snapshot) {
+            const k = snapshot.deployment.sandbox.auditor.viewKeyHex;
+            setAuditorKey(k);
+            void refresh(k);
+          }
+        }}
+        onOpenPasskey={() => setPasskeyOpen(true)}
+        onExportCsv={handleExportCsv}
+        onSync={() => void refresh()}
+        onInspectInvoice={(inv) => {
+          setTab("company");
+          setInspectedInvoice(inv);
+        }}
+      />
+
+      {/* Accessible Centered Radix Passkey Dialog */}
       <PasskeyModal
         open={passkeyOpen}
         onClose={() => setPasskeyOpen(false)}

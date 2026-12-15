@@ -5,9 +5,9 @@
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --font-mono: "Geist Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #f8f8f6;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f3f2ee;
+  --color-frame: #f1f0eb;
+  --color-canvas: #ffffff;
+  --color-surface-subtle: #f7f6f2;
   --color-ink: #141413;
   --color-ink-secondary: #52514d;
   --color-ink-muted: #7a7974;
@@ -20,27 +20,29 @@
 }
 
 :root {
-  /* Emil Kowalski signature easing curves */
+  /* Emil Kowalski custom easing tokens */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* Layered hairline shadow system (warm obsidian-tinted, single top light source) */
+  /* Layered warm obsidian hairline shadow system */
+  --shadow-inset-canvas:
+    0 0 0 1px rgba(20, 20, 19, 0.07),
+    0 1px 2px rgba(20, 20, 19, 0.03),
+    0 12px 32px -12px rgba(20, 20, 19, 0.06);
   --shadow-hairline:
     0 0 0 1px rgba(20, 20, 19, 0.075),
-    0 1px 2px rgba(20, 20, 19, 0.03),
-    0 4px 12px rgba(20, 20, 19, 0.015);
+    0 1px 2px rgba(20, 20, 19, 0.025);
   --shadow-hairline-hover:
-    0 0 0 1px rgba(20, 20, 19, 0.12),
-    0 2px 6px rgba(20, 20, 19, 0.045),
-    0 8px 20px rgba(20, 20, 19, 0.025);
+    0 0 0 1px rgba(20, 20, 19, 0.13),
+    0 3px 10px -2px rgba(20, 20, 19, 0.055);
   --shadow-dialog:
-    0 0 0 1px rgba(20, 20, 19, 0.08),
-    0 16px 40px -8px rgba(20, 20, 19, 0.16),
-    0 4px 12px -2px rgba(20, 20, 19, 0.06);
-  --shadow-pill:
-    0 0 0 1px rgba(20, 20, 19, 0.06),
-    0 1px 2px rgba(20, 20, 19, 0.06);
+    0 0 0 1px rgba(20, 20, 19, 0.09),
+    0 20px 50px -12px rgba(20, 20, 19, 0.2),
+    0 4px 14px -2px rgba(20, 20, 19, 0.06);
+  --shadow-sheet:
+    -1px 0 0 rgba(20, 20, 19, 0.08),
+    -16px 0 40px -12px rgba(20, 20, 19, 0.12);
 }
 
 @layer base {
@@ -52,7 +54,7 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: var(--color-canvas);
+    background-color: var(--color-frame);
     color: var(--color-ink);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
@@ -63,7 +65,7 @@
   .font-editorial {
     font-family: var(--font-serif);
     letter-spacing: -0.028em;
-    line-height: 1.08;
+    line-height: 1.06;
     text-wrap: balance;
   }
 
@@ -71,26 +73,36 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Accessible keyboard focus ring */
   :focus-visible {
     outline: 2px solid rgba(20, 20, 19, 0.85);
     outline-offset: 2px;
   }
 }
 
-/* Whisper-subtle architectural paper grain to eliminate digital flatness */
+/* Whisper-subtle architectural paper texture */
 .vire-grain {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 60;
-  opacity: 0.022;
+  opacity: 0.018;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* Shadcn-inspired elevated surface with hairline ring */
+/* Floating Inset Workspace Canvas (Linear / Mercury / shadcn inset shell) */
+.vire-inset-canvas {
+  background-color: var(--color-canvas);
+  box-shadow: var(--shadow-inset-canvas);
+  background-image: radial-gradient(
+    80% 340px at 50% 0%,
+    rgba(241, 240, 235, 0.45) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* Modular inner card inside the bright canvas */
 .vire-surface {
-  background-color: var(--color-surface);
+  background-color: #ffffff;
   border-radius: 12px;
   box-shadow: var(--shadow-hairline);
   transition: box-shadow 200ms var(--ease-out);
@@ -100,6 +112,16 @@
   background-color: var(--color-surface-subtle);
   border-radius: 10px;
   box-shadow: inset 0 0 0 1px rgba(20, 20, 19, 0.06);
+}
+
+/* Swiss Bearer Certificate micro-guilloche hairline framing */
+.vire-certificate {
+  background:
+    radial-gradient(110% 100% at 100% 0%, rgba(16, 185, 129, 0.09) 0%, rgba(20, 20, 19, 0) 58%),
+    linear-gradient(180deg, #191918 0%, #121211 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 12px 32px -10px rgba(20, 20, 19, 0.35);
 }
 
 /* Tactile button physics (Emil: scale(0.97) on :active, explicit properties, never transition: all) */
@@ -117,7 +139,6 @@
   transform: scale(0.97);
 }
 
-/* Gate hover elevation strictly to pointer devices */
 @media (hover: hover) and (pointer: fine) {
   .vire-surface-interactive:hover {
     box-shadow: var(--shadow-hairline-hover);
@@ -132,18 +153,6 @@
 
 .vire-clip-instant {
   transition-duration: 0ms !important;
-}
-
-/* Emil blur-masked cryptographic X-Ray reveal transition */
-.vire-xray-value {
-  transition:
-    filter 220ms var(--ease-out),
-    opacity 220ms var(--ease-out),
-    transform 220ms var(--ease-out);
-}
-
-.vire-xray-locked {
-  user-select: none;
 }
 
 /* Optical redaction hatch pattern for encrypted public-chain values */
@@ -163,6 +172,18 @@
     opacity 160ms var(--ease-out),
     transform 160ms var(--ease-out),
     filter 160ms var(--ease-out);
+}
+
+/* Animated flow dashes inside Treasury SVG schematic */
+@keyframes vireFlowDash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.vire-flow-line {
+  stroke-dasharray: 4 4;
+  animation: vireFlowDash 1.8s linear infinite;
 }
 
 /* Radix Dialog animations: never scale(0), always scale(0.96) centered */
@@ -198,11 +219,43 @@
   animation: vireDialogIn 220ms var(--ease-out) both;
 }
 
-/* Staggered view entry (fast <= 240ms, short 40ms stagger, never blocks interaction) */
+/* Radix Slide-Over Inspector Sheet (Emil iOS drawer curve: cubic-bezier(0.32, 0.72, 0, 1)) */
+@keyframes vireSheetIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes vireSheetOut {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.vire-sheet-content[data-state="open"] {
+  animation: vireSheetIn 280ms var(--ease-drawer) both;
+}
+
+.vire-sheet-content[data-state="closed"] {
+  animation: vireSheetOut 200ms var(--ease-out) both;
+}
+
+/* Command Palette: ZERO open animation per Emil rule (keyboard action 100+ times/day) */
+.vire-command-content {
+  transform: translate(-50%, 0);
+}
+
+/* Staggered view entry (<= 220ms, short 35ms stagger, never blocks interaction) */
 @keyframes vireEnter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -211,23 +264,39 @@
 }
 
 .vire-enter {
-  animation: vireEnter 240ms var(--ease-out) both;
+  animation: vireEnter 220ms var(--ease-out) both;
 }
 
 .vire-stagger > * {
-  animation: vireEnter 240ms var(--ease-out) both;
+  animation: vireEnter 220ms var(--ease-out) both;
 }
 .vire-stagger > *:nth-child(1) {
   animation-delay: 0ms;
 }
 .vire-stagger > *:nth-child(2) {
-  animation-delay: 40ms;
+  animation-delay: 35ms;
 }
 .vire-stagger > *:nth-child(3) {
-  animation-delay: 80ms;
+  animation-delay: 70ms;
 }
 .vire-stagger > *:nth-child(4) {
-  animation-delay: 120ms;
+  animation-delay: 105ms;
+}
+
+/* Cryptographic decode blur-focus pulse */
+@keyframes vireDecodeFocus {
+  from {
+    filter: blur(3px);
+    opacity: 0.65;
+  }
+  to {
+    filter: blur(0px);
+    opacity: 1;
+  }
+}
+
+.vire-decode-focus {
+  animation: vireDecodeFocus 200ms var(--ease-out) both;
 }
 
 /* Skeleton shimmer */
@@ -241,12 +310,11 @@
 }
 
 .vire-skeleton {
-  background: linear-gradient(90deg, #f0efe9 25%, #f7f6f2 50%, #f0efe9 75%);
+  background: linear-gradient(90deg, #f2f1ec 25%, #f9f8f5 50%, #f2f1ec 75%);
   background-size: 200% 100%;
-  animation: vireShimmer 1.5s linear infinite;
+  animation: vireShimmer 1.4s linear infinite;
 }
 
-/* Faster-feeling spinner (Emil: perceived speed) */
 @keyframes vireSpinFast {
   to {
     transform: rotate(360deg);
@@ -257,17 +325,21 @@
   animation: vireSpinFast 550ms linear infinite;
 }
 
-/* Respect reduced motion: keep opacity clarity, disable spatial movement */
 @media (prefers-reduced-motion: reduce) {
   .vire-enter,
   .vire-stagger > *,
-  .vire-dialog-content[data-state="open"] {
-    animation: vireOverlayIn 160ms ease both !important;
+  .vire-dialog-content[data-state="open"],
+  .vire-sheet-content[data-state="open"],
+  .vire-decode-focus {
+    animation: vireOverlayIn 140ms ease both !important;
     transform: none !important;
+    filter: none !important;
+  }
+  .vire-flow-line {
+    animation: none !important;
   }
   .vire-clip-layer,
-  .vire-press,
-  .vire-xray-value {
+  .vire-press {
     transition-duration: 0ms !important;
   }
   .vire-press:active:not(:disabled) {

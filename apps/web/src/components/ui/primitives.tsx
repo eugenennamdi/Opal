@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { ArrowUpRight, Check, Copy, LockSimple, X } from "@phosphor-icons/react";
@@ -42,11 +42,13 @@ const buttonVariants = cva(
         default:
           "bg-[#141413] text-[#F8F8F6] shadow-[0_1px_2px_rgba(20,20,19,0.16),inset_0_1px_0_rgba(255,255,255,0.08)] hover:bg-[#272724]",
         secondary:
-          "bg-white text-[#141413] shadow-[0_0_0_1px_rgba(20,20,19,0.11),0_1px_2px_rgba(20,20,19,0.04)] hover:bg-[#F5F4F0]",
+          "bg-white text-[#141413] shadow-[0_0_0_1px_rgba(20,20,19,0.11),0_1px_2px_rgba(20,20,19,0.035)] hover:bg-[#F7F6F2]",
         ghost:
           "bg-transparent text-[#52514D] hover:bg-[#141413]/[0.05] hover:text-[#141413]",
         emerald:
           "bg-[#0E6F4E] text-white shadow-[0_1px_2px_rgba(14,111,78,0.22),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-[#0B5B40]",
+        darkGhost:
+          "bg-white/10 text-[#F8F8F6] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] hover:bg-white/15",
       },
       size: {
         sm: "h-8 px-2.5 text-xs",
@@ -70,7 +72,7 @@ export function Button({ className, variant, size, ...props }: ButtonProps) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Form Controls (shadcn clean hairline inputs)                               */
+/* Form Controls                                                              */
 /* -------------------------------------------------------------------------- */
 
 export function FieldLabel({
@@ -99,9 +101,9 @@ export function Input({
     return (
       <input
         className={cn(
-          "h-9 w-full rounded-[8px] bg-[#F8F8F6] px-3 text-[13px] text-[#141413] placeholder:text-[#9A9993]",
-          "shadow-[inset_0_0_0_1px_rgba(20,20,19,0.1)] transition-[box-shadow,background-color] duration-150 ease-out",
-          "hover:shadow-[inset_0_0_0_1px_rgba(20,20,19,0.18)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none",
+          "h-9 w-full rounded-[8px] bg-[#F7F6F2] px-3 text-[13px] text-[#141413] placeholder:text-[#9A9993]",
+          "shadow-[inset_0_0_0_1px_rgba(20,20,19,0.09)] transition-[box-shadow,background-color] duration-150 ease-out",
+          "hover:shadow-[inset_0_0_0_1px_rgba(20,20,19,0.17)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none",
           className,
         )}
         {...props}
@@ -112,9 +114,9 @@ export function Input({
     <div className="relative">
       <input
         className={cn(
-          "h-9 w-full rounded-[8px] bg-[#F8F8F6] pl-3 pr-16 text-[13px] text-[#141413] placeholder:text-[#9A9993]",
-          "shadow-[inset_0_0_0_1px_rgba(20,20,19,0.1)] transition-[box-shadow,background-color] duration-150 ease-out",
-          "hover:shadow-[inset_0_0_0_1px_rgba(20,20,19,0.18)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none",
+          "h-9 w-full rounded-[8px] bg-[#F7F6F2] pl-3 pr-16 text-[13px] text-[#141413] placeholder:text-[#9A9993]",
+          "shadow-[inset_0_0_0_1px_rgba(20,20,19,0.09)] transition-[box-shadow,background-color] duration-150 ease-out",
+          "hover:shadow-[inset_0_0_0_1px_rgba(20,20,19,0.17)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none",
           className,
         )}
         {...props}
@@ -134,9 +136,9 @@ export function Select({
   return (
     <select
       className={cn(
-        "h-9 w-full cursor-pointer rounded-[8px] bg-[#F8F8F6] px-3 text-[13px] text-[#141413]",
-        "shadow-[inset_0_0_0_1px_rgba(20,20,19,0.1)] transition-[box-shadow,background-color] duration-150 ease-out",
-        "hover:shadow-[inset_0_0_0_1px_rgba(20,20,19,0.18)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none",
+        "h-9 w-full cursor-pointer rounded-[8px] bg-[#F7F6F2] px-3 text-[13px] text-[#141413]",
+        "shadow-[inset_0_0_0_1px_rgba(20,20,19,0.09)] transition-[box-shadow,background-color] duration-150 ease-out",
+        "hover:shadow-[inset_0_0_0_1px_rgba(20,20,19,0.17)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none",
         className,
       )}
       {...props}
@@ -147,16 +149,17 @@ export function Select({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Quiet Semantic Tags (replaces noisy uppercase pill soup)                   */
+/* Quiet Semantic Tags                                                        */
 /* -------------------------------------------------------------------------- */
 
-export type TagTone = "neutral" | "emerald" | "crimson" | "amber";
+export type TagTone = "neutral" | "emerald" | "crimson" | "amber" | "dark";
 
 const TAG_STYLES: Record<TagTone, string> = {
   neutral: "bg-[#F3F2EE] text-[#52514D] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]",
   emerald: "bg-[#EAF5F0] text-[#0E6F4E] shadow-[inset_0_0_0_1px_rgba(14,111,78,0.14)]",
   crimson: "bg-[#FEF3F2] text-[#B42318] shadow-[inset_0_0_0_1px_rgba(180,35,24,0.14)]",
   amber: "bg-[#FDF5E7] text-[#9A5B13] shadow-[inset_0_0_0_1px_rgba(154,91,19,0.14)]",
+  dark: "bg-white/10 text-[#E6E5E0] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]",
 };
 
 export function Tag({
@@ -177,7 +180,9 @@ export function Tag({
         ? "bg-[#B42318]"
         : tone === "amber"
           ? "bg-[#9A5B13]"
-          : "bg-[#7A7974]";
+          : tone === "dark"
+            ? "bg-[#10B981]"
+            : "bg-[#7A7974]";
   return (
     <span
       className={cn(
@@ -274,11 +279,10 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "relative inline-flex items-center rounded-[9px] bg-[#EFECE6]/85 p-[3px] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]",
+        "relative inline-flex items-center rounded-[9px] bg-[#EFECE6]/90 p-[3px] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]",
         className,
       )}
     >
-      {/* Base inactive layer */}
       <div className="flex w-full items-center gap-0.5">
         {options.map((opt) => {
           const isActive = opt.id === value;
@@ -306,7 +310,6 @@ export function SegmentedControl<T extends string>({
         })}
       </div>
 
-      {/* Hardware-accelerated clip-path active layer (Emil dual-layer technique) */}
       <div
         aria-hidden="true"
         style={{ clipPath: clip }}
@@ -357,22 +360,25 @@ export function CopyChip({
   value,
   display,
   explorerKind,
+  dark = false,
   className,
 }: {
   value: string;
   display?: string;
   explorerKind?: "tx" | "contract" | "account";
+  dark?: boolean;
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
 
-  const onCopy = async () => {
+  const onCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      // ignore clipboard denial in headless contexts
+      // ignore clipboard denial
     }
   };
 
@@ -386,12 +392,23 @@ export function CopyChip({
           : undefined;
 
   return (
-    <span className={cn("inline-flex items-center gap-1 font-mono text-[11.5px] text-[#52514D]", className)}>
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-[11.5px]",
+        dark ? "text-[#D4D3CE]" : "text-[#52514D]",
+        className,
+      )}
+    >
       <button
         type="button"
         onClick={onCopy}
         title={`Copy ${value}`}
-        className="vire-press inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] bg-[#F3F2EE] px-2 py-0.5 shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)] hover:bg-[#EAE8E2] hover:text-[#141413]"
+        className={cn(
+          "vire-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 py-0.5",
+          dark
+            ? "bg-white/10 text-[#F8F8F6] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] hover:bg-white/15"
+            : "bg-[#F3F2EE] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)] hover:bg-[#EAE8E2] hover:text-[#141413]",
+        )}
       >
         <span>{display ?? truncateMid(value)}</span>
         <span className="relative inline-flex h-3 w-3 items-center justify-center">
@@ -399,7 +416,8 @@ export function CopyChip({
             size={11}
             weight="regular"
             className={cn(
-              "vire-icon-morph absolute text-[#7A7974]",
+              "vire-icon-morph absolute",
+              dark ? "text-[#A8A7A1]" : "text-[#7A7974]",
               copied ? "scale-75 opacity-0 blur-[2px]" : "scale-100 opacity-100 blur-0",
             )}
           />
@@ -407,7 +425,8 @@ export function CopyChip({
             size={11}
             weight="bold"
             className={cn(
-              "vire-icon-morph absolute text-[#0E6F4E]",
+              "vire-icon-morph absolute",
+              dark ? "text-[#34D399]" : "text-[#0E6F4E]",
               copied ? "scale-100 opacity-100 blur-0" : "scale-75 opacity-0 blur-[2px]",
             )}
           />
@@ -418,8 +437,14 @@ export function CopyChip({
           href={explorerHref}
           target="_blank"
           rel="noreferrer"
+          onClick={(e) => e.stopPropagation()}
           title="Inspect on Stellar Expert Testnet"
-          className="inline-flex h-5 w-5 items-center justify-center rounded-[5px] text-[#7A7974] transition-colors duration-150 hover:bg-[#141413]/[0.06] hover:text-[#141413]"
+          className={cn(
+            "inline-flex h-5 w-5 items-center justify-center rounded-[5px] transition-colors duration-150",
+            dark
+              ? "text-[#A8A7A1] hover:bg-white/10 hover:text-white"
+              : "text-[#7A7974] hover:bg-[#141413]/[0.06] hover:text-[#141413]",
+          )}
         >
           <ArrowUpRight size={12} weight="bold" />
         </a>
@@ -429,38 +454,96 @@ export function CopyChip({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Cryptographic X-Ray Value Reveal (Emil blur-mask crossfade)                */
+/* Cryptographic Hex-Scramble X-Ray Reveal (180ms optical decode)             */
 /* -------------------------------------------------------------------------- */
+
+const HEX_GLYPHS = "abcdef";
+
+function useScrambleText(target: string | undefined, active: boolean): string {
+  const [shown, setShown] = useState(target ?? "");
+
+  useEffect(() => {
+    if (!active || !target) {
+      setShown(target ?? "");
+      return;
+    }
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      setShown(target);
+      return;
+    }
+
+    const duration = 180;
+    const start = performance.now();
+    let raf = 0;
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      if (progress >= 1) {
+        setShown(target);
+        return;
+      }
+      const lockedChars = Math.floor(progress * target.length);
+      let next = "";
+      for (let i = 0; i < target.length; i++) {
+        const ch = target[i]!;
+        if (i < lockedChars || ch === "$" || ch === "," || ch === "." || ch === " ") {
+          next += ch;
+        } else {
+          next += HEX_GLYPHS[(i * 5 + Math.floor(now / 26)) % HEX_GLYPHS.length];
+        }
+      }
+      setShown(next);
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, active]);
+
+  return shown;
+}
 
 export function XRayAmount({
   unlocked,
   value,
   subtext,
   large = false,
+  align = "right",
 }: {
   unlocked: boolean;
   value?: string;
   subtext?: string;
   large?: boolean;
+  align?: "left" | "right";
 }) {
+  const decodedText = useScrambleText(value, unlocked);
+
   return (
-    <div className="relative inline-flex flex-col items-end">
+    <div
+      className={cn(
+        "relative inline-flex flex-col",
+        align === "right" ? "items-end text-right" : "items-start text-left",
+      )}
+    >
       {unlocked && value ? (
-        <div className="vire-enter text-right">
+        <div className="vire-decode-focus">
           <p
             className={cn(
-              "tabular-nums font-mono font-medium tracking-tight text-[#0E6F4E]",
-              large ? "text-2xl" : "text-[13.5px]",
+              "tabular-nums font-mono font-medium tracking-[-0.025em] text-[#0E6F4E]",
+              large ? "text-[26px] leading-tight" : "text-[13.5px]",
             )}
           >
-            {value}
+            {decodedText}
           </p>
           {subtext && <p className="mt-0.5 font-mono text-[11px] text-[#7A7974]">{subtext}</p>}
         </div>
       ) : (
         <span
           className={cn(
-            "vire-redacted-pill vire-xray-locked inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 font-mono text-[11px] font-medium text-[#B42318] shadow-[inset_0_0_0_1px_rgba(180,35,24,0.16)]",
+            "vire-redacted-pill inline-flex select-none items-center gap-1.5 rounded-[6px] px-2.5 py-1 font-mono text-[11px] font-medium text-[#B42318] shadow-[inset_0_0_0_1px_rgba(180,35,24,0.16)]",
             large && "px-3 py-1.5 text-xs",
           )}
         >
@@ -532,48 +615,85 @@ export function DialogDescription({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Layout-Matched Skeleton Loader (replaces generic spinner box)              */
+/* Slide-Over Inspector Sheet (Stripe / Mercury transaction detail drawer)    */
+/* -------------------------------------------------------------------------- */
+
+export function InspectorSheet({
+  open,
+  onOpenChange,
+  eyebrow,
+  title,
+  subtitle,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="vire-dialog-overlay fixed inset-0 z-50 bg-[#141413]/20 backdrop-blur-[2px]" />
+        <DialogPrimitive.Content
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          className="vire-sheet-content fixed inset-y-0 right-0 z-50 flex w-full max-w-[440px] flex-col bg-white shadow-[var(--shadow-sheet)] focus:outline-none"
+        >
+          <div className="flex items-start justify-between gap-4 border-b border-[#141413]/[0.07] px-6 py-5">
+            <div className="min-w-0">
+              <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
+                {eyebrow}
+              </p>
+              <DialogPrimitive.Title className="font-editorial mt-1 text-[24px] font-normal text-[#141413]">
+                {title}
+              </DialogPrimitive.Title>
+              {subtitle && (
+                <DialogPrimitive.Description className="mt-1 text-xs text-[#7A7974]">
+                  {subtitle}
+                </DialogPrimitive.Description>
+              )}
+            </div>
+            <DialogPrimitive.Close
+              aria-label="Close inspector"
+              className="vire-press inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-[#7A7974] hover:bg-[#141413]/[0.06] hover:text-[#141413]"
+            >
+              <X size={15} weight="bold" />
+            </DialogPrimitive.Close>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Layout-Matched Skeleton Loader                                             */
 /* -------------------------------------------------------------------------- */
 
 export function WorkspaceSkeleton() {
   return (
     <div className="space-y-8" aria-busy="true" aria-label="Loading Stellar Protocol 30 workspace">
-      <div className="space-y-3 pb-2">
-        <div className="vire-skeleton h-3 w-44 rounded" />
-        <div className="vire-skeleton h-10 w-96 max-w-full rounded-md" />
+      <div className="flex items-end justify-between gap-4">
+        <div className="space-y-2.5">
+          <div className="vire-skeleton h-3 w-40 rounded" />
+          <div className="vire-skeleton h-11 w-72 rounded-md" />
+        </div>
+        <div className="vire-skeleton h-9 w-36 rounded-[8px]" />
       </div>
 
-      {/* Unified balance strip skeleton */}
-      <div className="vire-surface grid grid-cols-1 divide-y divide-[#141413]/[0.06] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="space-y-2.5 p-5">
-            <div className="vire-skeleton h-3 w-28 rounded" />
-            <div className="vire-skeleton h-7 w-32 rounded" />
-            <div className="vire-skeleton h-3 w-40 rounded" />
-          </div>
-        ))}
-      </div>
+      <div className="vire-skeleton h-24 w-full rounded-[12px]" />
 
-      {/* Main 12-col skeleton */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="vire-surface space-y-4 p-6 lg:col-span-7">
-          <div className="vire-skeleton h-4 w-48 rounded" />
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center justify-between py-2">
-              <div className="space-y-1.5">
-                <div className="vire-skeleton h-3.5 w-52 rounded" />
-                <div className="vire-skeleton h-3 w-36 rounded" />
-              </div>
-              <div className="vire-skeleton h-4 w-20 rounded" />
-            </div>
+        <div className="space-y-3 lg:col-span-7">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="vire-skeleton h-14 w-full rounded-[10px]" />
           ))}
         </div>
-        <div className="vire-surface space-y-4 p-6 lg:col-span-5">
-          <div className="vire-skeleton h-9 w-full rounded-[8px]" />
-          <div className="vire-skeleton h-10 w-full rounded-[8px]" />
-          <div className="vire-skeleton h-10 w-full rounded-[8px]" />
-          <div className="vire-skeleton h-10 w-full rounded-[8px]" />
-        </div>
+        <div className="vire-skeleton h-80 w-full rounded-[12px] lg:col-span-5" />
       </div>
     </div>
   );

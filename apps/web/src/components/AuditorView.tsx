@@ -1,18 +1,23 @@
 import React, { useState } from "react";
 import {
+  ArrowUpRight,
   CaretDown,
+  CaretRight,
   DownloadSimple,
   Eye,
   EyeSlash,
   Key,
   ShieldCheck,
 } from "@phosphor-icons/react";
-import { exportAuditCsv, formatUsdc } from "@vire/sdk";
+import { STELLAR_TESTNET, exportAuditCsv, formatUsdc } from "@vire/sdk";
 import type { WorkspaceSnapshot } from "../lib/vire-runtime";
+
+type PayrollRow = WorkspaceSnapshot["report"]["payrollEntries"][number];
 import {
   Button,
   CopyChip,
   Input,
+  InspectorSheet,
   SegmentedControl,
   Tag,
   XRayAmount,
@@ -42,9 +47,15 @@ export function AuditorView({
   const [draftKey, setDraftKey] = useState(auditorKeyInput);
   const [showManualKey, setShowManualKey] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [inspectedRow, setInspectedRow] = useState<PayrollRow | null>(null);
 
   const unlocked = snapshot.report.totals.auditorUnlocked;
   const demoViewKey = snapshot.deployment.sandbox.auditor.viewKeyHex;
+
+  // Keep inspected row synced when toggling Auditor View while sheet is open
+  const liveInspectedRow = inspectedRow
+    ? snapshot.report.payrollEntries.find((r) => r.cursor === inspectedRow.cursor) ?? inspectedRow
+    : null;
 
   const labelFor = (addr: string) =>
     snapshot.addressLabels[addr] ?? truncateMid(addr, 6, 5);
@@ -89,10 +100,10 @@ export function AuditorView({
   };
 
   return (
-    <div className="vire-stagger space-y-8">
+    <div className="vire-stagger space-y-7">
       {/* Header + Signature X-Ray Mode Switch */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-[58ch]">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/[0.07] pb-6">
+        <div className="max-w-[56ch]">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
             Compliance & reconciliation · auditor_id = {snapshot.deployment.auditorId}
           </p>
@@ -199,12 +210,13 @@ export function AuditorView({
             </p>
           </div>
 
-          <div className={cn("p-5 transition-colors duration-200", unlocked && "bg-[#EAF5F0]/45")}>
+          <div className={cn("p-5 transition-colors duration-200", unlocked && "bg-[#EAF5F0]/50")}>
             <p className="text-xs font-medium text-[#7A7974]">3. Confidential payroll out</p>
             <div className="mt-2 flex items-center justify-start">
               <XRayAmount
                 unlocked={unlocked}
                 large
+                align="left"
                 value={formatUsdc(snapshot.report.totals.totalDecryptedPayrollOut)}
               />
             </div>
@@ -232,7 +244,7 @@ export function AuditorView({
         </div>
       </section>
 
-      {/* X-Ray Confidential Payroll Ledger Table */}
+      {/* X-Ray Confidential Payroll Ledger Table (click row -> Cryptographic Audit Drawer) */}
       <section className="vire-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/[0.07] px-6 py-4">
           <div>
@@ -246,7 +258,7 @@ export function AuditorView({
             </div>
             <p className="mt-0.5 text-xs text-[#7A7974]">
               {unlocked
-                ? "Raw on-chain ciphertexts alongside live client-side Auditor View Key decryption."
+                ? "Click any row to inspect full Grumpkin ciphertexts and dual-channel verification proofs."
                 : "Addresses stay auditable while every transfer amount and post-balance remains cryptographically hidden."}
             </p>
           </div>
@@ -274,13 +286,15 @@ export function AuditorView({
                 <th className="px-6 py-3 text-right font-medium">
                   {unlocked ? "Auditor decrypted" : "Public chain"}
                 </th>
+                <th className="w-8 pr-4" aria-label="Inspect" />
               </tr>
             </thead>
             <tbody className="divide-y divide-[#141413]/[0.06]">
               {snapshot.report.payrollEntries.map((row) => (
                 <tr
                   key={row.cursor}
-                  className="transition-colors duration-150 hover:bg-[#FAF9F6]"
+                  onClick={() => setInspectedRow(row)}
+                  className="group cursor-pointer transition-colors duration-150 hover:bg-[#FAF9F6]"
                 >
                   <td className="whitespace-nowrap px-6 py-3.5">
                     <div className="font-mono font-medium text-[#141413]">#{row.ledger}</div>
@@ -328,6 +342,14 @@ export function AuditorView({
                         }
                       />
                     )}
+                  </td>
+
+                  <td className="pr-4 text-right">
+                    <CaretRight
+                      size={13}
+                      weight="bold"
+                      className="inline text-[#C4C3BD] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#141413]"
+                    />
                   </td>
                 </tr>
               ))}
@@ -400,6 +422,132 @@ export function AuditorView({
           </div>
         </section>
       </div>
+
+      {/* Cryptographic Audit Inspector Slide-Over Sheet */}
+      <InspectorSheet
+        open={Boolean(liveInspectedRow)}
+        onOpenChange={(open) => !open && setInspectedRow(null)}
+        eyebrow="Cryptographic Audit Event"
+        title={liveInspectedRow ? `Ledger #${liveInspectedRow.ledger}` : ""}
+        subtitle={
+          liveInspectedRow
+            ? `${labelFor(liveInspectedRow.from)} → ${labelFor(liveInspectedRow.to)}`
+            : undefined
+        }
+      >
+        {liveInspectedRow && (
+          <div className="space-y-6">
+            <div
+              className={cn(
+                "flex items-center justify-between rounded-[10px] p-4 shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]",
+                unlocked && liveInspectedRow.auditorView ? "bg-[#EAF5F0]/65" : "bg-[#F7F6F2]",
+              )}
+            >
+              <div>
+                <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
+                  {unlocked ? "Auditor decrypted amount" : "Public on-chain visibility"}
+                </p>
+                <div className="mt-1.5">
+                  <XRayAmount
+                    unlocked={unlocked && Boolean(liveInspectedRow.auditorView)}
+                    large
+                    align="left"
+                    value={
+                      liveInspectedRow.auditorView
+                        ? formatUsdc(liveInspectedRow.auditorView.amount)
+                        : undefined
+                    }
+                    subtext={
+                      liveInspectedRow.auditorView
+                        ? `Sender post-balance: ${formatUsdc(liveInspectedRow.auditorView.senderPostBalance)}`
+                        : undefined
+                    }
+                  />
+                </div>
+              </div>
+
+              {!unlocked && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={loading}
+                  onClick={() => void handleModeChange("auditor")}
+                >
+                  <Eye size={13} weight="bold" />
+                  Unlock
+                </Button>
+              )}
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
+                Counterparties
+              </p>
+              <div className="divide-y divide-[#141413]/[0.06] rounded-[10px] border border-[#141413]/[0.07]">
+                <div className="flex items-center justify-between px-4 py-2.5">
+                  <span className="text-[#7A7974]">From</span>
+                  <CopyChip value={liveInspectedRow.from} explorerKind="account" />
+                </div>
+                <div className="flex items-center justify-between px-4 py-2.5">
+                  <span className="text-[#7A7974]">To</span>
+                  <CopyChip value={liveInspectedRow.to} explorerKind="account" />
+                </div>
+                <div className="flex items-center justify-between px-4 py-2.5">
+                  <span className="text-[#7A7974]">Dual-channel check</span>
+                  {unlocked && liveInspectedRow.auditorView ? (
+                    <Tag tone="emerald" dot>
+                      Sender & recipient ciphertexts match
+                    </Tag>
+                  ) : (
+                    <Tag tone="neutral">Requires view key</Tag>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
+                Raw On-Chain Grumpkin Ciphertexts
+              </p>
+              <div className="space-y-3 rounded-[10px] border border-[#141413]/[0.07] bg-[#FAF9F6] p-4 font-mono text-[11px] break-all text-[#2F2F2C]">
+                <div>
+                  <span className="block text-[10px] uppercase text-[#8A8983]">
+                    r_e (Ephemeral Grumpkin key)
+                  </span>
+                  {liveInspectedRow.publicView.ephemeralKeyHex}
+                </div>
+                <div className="border-t border-[#141413]/[0.06] pt-2.5">
+                  <span className="block text-[10px] uppercase text-[#8A8983]">
+                    v_tilde (Recipient encrypted amount)
+                  </span>
+                  {liveInspectedRow.publicView.encryptedAmountHex}
+                </div>
+                <div className="border-t border-[#141413]/[0.06] pt-2.5">
+                  <span className="block text-[10px] uppercase text-[#8A8983]">
+                    v_aud_s (Auditor channel ciphertext)
+                  </span>
+                  {liveInspectedRow.publicView.auditorCipherHex}
+                </div>
+              </div>
+            </div>
+
+            <a
+              href={`${STELLAR_TESTNET.explorerBaseUrl}/tx/${liveInspectedRow.txHash}`}
+              target="_blank"
+              rel="noreferrer"
+              className="vire-press flex items-center justify-between rounded-[9px] bg-[#141413] px-4 py-2.5 text-xs font-medium text-[#F8F8F6] hover:bg-[#272724]"
+            >
+              <span className="font-mono">
+                {liveInspectedRow.txHash.slice(0, 12)}…{liveInspectedRow.txHash.slice(-10)}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                Verify on Stellar Expert
+                <ArrowUpRight size={13} weight="bold" />
+              </span>
+            </a>
+          </div>
+        )}
+      </InspectorSheet>
     </div>
   );
 }

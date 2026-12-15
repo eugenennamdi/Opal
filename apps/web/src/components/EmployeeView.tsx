@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
+  CaretDown,
   Certificate,
   Check,
   CheckCircle,
@@ -18,6 +19,7 @@ import {
   truncateMid,
   type SegmentOption,
 } from "./ui/primitives";
+import { cn } from "../lib/utils";
 
 export function EmployeeView({
   snapshot,
@@ -45,6 +47,7 @@ export function EmployeeView({
   const [withdrawAmount, setWithdrawAmount] = useState("500");
   const [artifact, setArtifact] = useState<ProofOfIncomeArtifact | null>(null);
   const [copiedBundle, setCopiedBundle] = useState(false);
+  const [showRawBundle, setShowRawBundle] = useState(false);
   const [verification, setVerification] = useState<{
     amount: bigint;
     verifyMs: number;
@@ -71,6 +74,7 @@ export function EmployeeView({
 
   const handleGenerate = async (ev: TransferEvent) => {
     setVerification(null);
+    setShowRawBundle(false);
     const out = await onGenerateProofOfIncome({ employeeIndex: selectedIdx, event: ev });
     setArtifact(out);
   };
@@ -100,10 +104,10 @@ export function EmployeeView({
   };
 
   return (
-    <div className="vire-stagger space-y-8">
+    <div className="vire-stagger space-y-7">
       {/* Header + Emil clip-path Employee Switcher */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-[58ch]">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/[0.07] pb-6">
+        <div className="max-w-[56ch]">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
             {emp.name} · {emp.role}
           </p>
@@ -124,7 +128,7 @@ export function EmployeeView({
         />
       </div>
 
-      {/* Unified Balance & Unshield Strip (1 architectural surface, 3 cells) */}
+      {/* Unified Balance & Unshield Strip */}
       <section className="vire-surface grid grid-cols-1 divide-y divide-[#141413]/[0.07] md:grid-cols-3 md:divide-x md:divide-y-0">
         <div className="p-5">
           <div className="flex items-center justify-between">
@@ -188,6 +192,147 @@ export function EmployeeView({
         </form>
       </section>
 
+      {/* Bespoke Obsidian Swiss-Print ZK Proof of Income Bearer Certificate */}
+      {artifact && (
+        <section className="vire-certificate vire-enter overflow-hidden rounded-[14px] text-[#F8F8F6]">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 px-6 py-5">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Tag tone="dark" dot>
+                  Stellar Protocol 30 · Selective Disclosure Attestation
+                </Tag>
+                <span className="font-mono text-[11px] text-[#9A9993]">
+                  disclose_recipient · ZK UltraHonk
+                </span>
+              </div>
+              <h3 className="font-editorial mt-2.5 text-[28px] font-normal text-white">
+                {verification
+                  ? `Verified Income — ${formatUsdc(verification.amount)}`
+                  : `Proof of Income — ${artifact.employeeName}`}
+              </h3>
+              <p className="mt-1 text-xs text-[#A8A7A1]">
+                Proved client-side in{" "}
+                <span className="font-mono text-white">
+                  {(artifact.proveMs / 1000).toFixed(2)}s
+                </span>{" "}
+                ·{" "}
+                <span className="font-mono">
+                  {Math.floor(artifact.bundle.proof.replace(/^0x/, "").length / 2).toLocaleString()}{" "}
+                  bytes
+                </span>{" "}
+                · Pinned to <CopyChip value={artifact.txHash} explorerKind="tx" dark />
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="darkGhost" size="sm" onClick={handleCopyBundle}>
+                {copiedBundle ? (
+                  <>
+                    <Check size={13} weight="bold" className="text-[#34D399]" />
+                    Copied JSON
+                  </>
+                ) : (
+                  <>
+                    <Copy size={13} weight="regular" />
+                    Copy bundle
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="emerald"
+                size="sm"
+                disabled={verifying}
+                onClick={handleVerify}
+              >
+                <ShieldCheck size={14} weight="bold" />
+                {verifying ? "Verifying against Stellar RPC…" : "Verify as Landlord / Bank"}
+              </Button>
+            </div>
+          </div>
+
+          <div className="px-6 py-5">
+            {verification ? (
+              <div className="vire-enter space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] bg-white/[0.05] px-4 py-3.5 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.28)]">
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle size={18} weight="fill" className="text-[#34D399]" />
+                    <div>
+                      <p className="text-xs font-medium text-[#34D399]">
+                        Verified Salary Payment
+                      </p>
+                      <p className="font-mono text-[11px] text-[#A8A7A1]">
+                        Verified in {verification.verifyMs} ms against live Protocol 30 ledger #
+                        {verification.ledger}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="tabular-nums font-mono text-[26px] font-medium text-white">
+                    {formatUsdc(verification.amount)}
+                  </p>
+                </div>
+
+                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {verification.steps.map((s, i) => (
+                    <li
+                      key={i}
+                      className="flex items-start gap-2 rounded-[7px] bg-white/[0.03] px-3 py-2 font-mono text-[11px] text-[#D4D3CE]"
+                    >
+                      <Check size={12} weight="bold" className="mt-0.5 shrink-0 text-[#34D399]" />
+                      <span>{s}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-[#A8A7A1]">
+                <p className="max-w-[60ch] leading-relaxed">
+                  Click <strong className="text-white">Verify as Landlord / Bank</strong> to fetch
+                  the on-chain transfer event directly from Stellar Testnet RPC, read{" "}
+                  {artifact.employeeName}&apos;s on-chain viewing key, validate the pinned VK, and
+                  cryptographically verify the UltraHonk proof in WASM.
+                </p>
+              </div>
+            )}
+
+            <div className="mt-4 border-t border-white/10 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowRawBundle((v) => !v)}
+                className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-[#A8A7A1] transition-colors hover:text-white"
+              >
+                <span>{showRawBundle ? "Hide portable proof JSON" : "Inspect portable proof JSON"}</span>
+                <CaretDown
+                  size={12}
+                  weight="bold"
+                  className={cn("transition-transform duration-150", showRawBundle && "rotate-180")}
+                />
+              </button>
+
+              {showRawBundle && (
+                <pre className="vire-enter mt-3 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-[8px] bg-black/35 p-3.5 font-mono text-[11px] leading-relaxed text-[#D4D3CE]">
+                  {JSON.stringify(
+                    {
+                      circuitId: artifact.bundle.circuitId,
+                      refE: {
+                        ledger: artifact.bundle.refE.ledger,
+                        txHash: truncateMid(artifact.bundle.refE.txHash, 10, 8),
+                      },
+                      requestNonce: artifact.request.nu.slice(0, 18) + "…",
+                      disclosedCiphertext: artifact.bundle.vTildeDisc.slice(0, 18) + "…",
+                      proofBytes: Math.floor(artifact.bundle.proof.replace(/^0x/, "").length / 2),
+                      proofTail: "…" + artifact.bundle.proof.slice(-32),
+                    },
+                    null,
+                    2,
+                  )}
+                </pre>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Confidential Payout History + 1-Click Proof of Income */}
       <section className="vire-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/[0.07] px-6 py-4">
@@ -236,119 +381,6 @@ export function EmployeeView({
           ))}
         </div>
       </section>
-
-      {/* Generated ZK Proof of Income Receipt + Third-Party Verifier */}
-      {artifact && (
-        <section className="vire-surface vire-enter overflow-hidden shadow-[0_0_0_1px_rgba(14,111,78,0.22),0_4px_16px_rgba(20,20,19,0.04)]">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#141413]/[0.07] bg-[#FBFBF9] px-6 py-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Certificate size={16} weight="bold" className="text-[#0E6F4E]" />
-                <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
-                  ZK Proof of Income receipt — {artifact.employeeName}
-                </h3>
-                <Tag tone="emerald">ZK UltraHonk</Tag>
-              </div>
-              <p className="mt-1 text-xs text-[#7A7974]">
-                Proved client-side in{" "}
-                <span className="font-mono font-medium text-[#141413]">
-                  {(artifact.proveMs / 1000).toFixed(2)}s
-                </span>{" "}
-                ·{" "}
-                <span className="font-mono">
-                  {Math.floor(artifact.bundle.proof.replace(/^0x/, "").length / 2).toLocaleString()}{" "}
-                  bytes
-                </span>{" "}
-                · Pinned to <CopyChip value={artifact.txHash} explorerKind="tx" />
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="secondary" size="sm" onClick={handleCopyBundle}>
-                {copiedBundle ? (
-                  <>
-                    <Check size={13} weight="bold" className="text-[#0E6F4E]" />
-                    Copied JSON
-                  </>
-                ) : (
-                  <>
-                    <Copy size={13} weight="regular" />
-                    Copy bundle
-                  </>
-                )}
-              </Button>
-              <Button type="button" variant="default" size="sm" disabled={verifying} onClick={handleVerify}>
-                <ShieldCheck size={14} weight="bold" />
-                {verifying ? "Verifying on Stellar Testnet…" : "Verify as Landlord / Bank"}
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 divide-y divide-[#141413]/[0.07] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-            <div className="bg-[#FAF9F6] p-5">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
-                Portable ZK proof bundle
-              </p>
-              <pre className="mt-2.5 max-h-52 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-[#2F2F2C]">
-                {JSON.stringify(
-                  {
-                    circuitId: artifact.bundle.circuitId,
-                    refE: {
-                      ledger: artifact.bundle.refE.ledger,
-                      txHash: truncateMid(artifact.bundle.refE.txHash, 10, 8),
-                    },
-                    requestNonce: artifact.request.nu.slice(0, 18) + "…",
-                    disclosedCiphertext: artifact.bundle.vTildeDisc.slice(0, 18) + "…",
-                    proofBytes: Math.floor(artifact.bundle.proof.replace(/^0x/, "").length / 2),
-                    proofTail: "…" + artifact.bundle.proof.slice(-32),
-                  },
-                  null,
-                  2,
-                )}
-              </pre>
-            </div>
-
-            <div className="p-5">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
-                Third-party cryptographic verification
-              </p>
-
-              {verification ? (
-                <div className="vire-enter mt-3 space-y-3">
-                  <div className="flex items-center justify-between rounded-[8px] bg-[#EAF5F0] px-4 py-3 shadow-[inset_0_0_0_1px_rgba(14,111,78,0.16)]">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0E6F4E]">
-                      <CheckCircle size={16} weight="fill" />
-                      Verified Salary Payment
-                    </span>
-                    <span className="tabular-nums font-mono text-xl font-medium text-[#0E6F4E]">
-                      {formatUsdc(verification.amount)}
-                    </span>
-                  </div>
-                  <p className="font-mono text-[11px] text-[#7A7974]">
-                    Verified in {verification.verifyMs} ms against live Protocol 30 ledger #
-                    {verification.ledger}
-                  </p>
-                  <ul className="space-y-1.5 border-t border-[#141413]/[0.07] pt-3 text-[11px] text-[#52514D]">
-                    {verification.steps.map((s, i) => (
-                      <li key={i} className="flex items-start gap-2 font-mono">
-                        <Check size={12} weight="bold" className="mt-0.5 shrink-0 text-[#0E6F4E]" />
-                        <span>{s}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className="mt-3 max-w-[46ch] text-xs leading-relaxed text-[#7A7974]">
-                  Click <span className="font-medium text-[#141413]">Verify as Landlord / Bank</span>{" "}
-                  to fetch the event directly from Stellar Testnet RPC, read{" "}
-                  {artifact.employeeName}&apos;s on-chain viewing key, validate the pinned VK, and
-                  verify the ZK UltraHonk proof client-side.
-                </p>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

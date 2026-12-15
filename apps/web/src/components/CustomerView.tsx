@@ -29,7 +29,7 @@ export function CustomerView({
   return (
     <div className="vire-stagger space-y-8">
       {/* Editorial Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/[0.07] pb-6">
         <div className="max-w-[60ch]">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
             {snapshot.deployment.sandbox.customer.name} · Customer checkout
