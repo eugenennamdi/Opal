@@ -1,11 +1,21 @@
 import React, { useState } from "react";
-import { Fingerprint, Key, ShieldCheck, X } from "@phosphor-icons/react";
+import { Fingerprint, Key, ShieldCheck } from "@phosphor-icons/react";
 import {
   connectPasskeySmartAccount,
   createPasskeySmartAccount,
   type ConnectedPasskeyWallet,
 } from "@vire/sdk";
-import { Badge, CopyChip } from "./UiPrimitives";
+import {
+  Button,
+  CopyChip,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  FieldLabel,
+  Input,
+  Tag,
+} from "./ui/primitives";
 
 export function PasskeyModal({
   open,
@@ -23,8 +33,6 @@ export function PasskeyModal({
   const [label, setLabel] = useState("finance@meridian.studio");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!open) return null;
 
   const handleCreate = async () => {
     setBusy(true);
@@ -53,125 +61,121 @@ export function PasskeyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4 backdrop-blur-[2px]">
-      <div className="vire-card animate-enter w-full max-w-lg p-6">
-        <div className="flex items-start justify-between gap-4 border-b border-[#EAEAEA] pb-4">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#787774]">
-              Protocol 27/30 Smart Account Kit
-            </p>
-            <h2 className="font-editorial mt-1 text-2xl font-medium text-[#111111]">
-              Passkey Smart Account & Sandbox
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 text-[#787774] hover:bg-[#F7F6F3] hover:text-[#111111]"
-          >
-            <X size={18} weight="bold" />
-          </button>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+        <div>
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
+            Stellar Smart Account Kit
+          </p>
+          <DialogTitle className="mt-1">Passkey & sandbox access</DialogTitle>
+          <DialogDescription>
+            Sign in with WebAuthn P-256 or explore live Protocol 30 Testnet proofs in the pre-funded
+            workspace.
+          </DialogDescription>
         </div>
 
         <div className="mt-5 space-y-4">
-          <div className="rounded-[8px] border border-[#EAEAEA] bg-[#F7F6F3] p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#111111]">
-                Interactive Protocol 30 Testnet Sandbox
+          <div className="vire-surface-subtle p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-medium text-[#141413]">
+                Live Protocol 30 Testnet Sandbox
               </span>
-              <Badge tone="green">Active Default</Badge>
+              <Tag tone="emerald" dot>
+                {connectedWallet ? "Available" : "Active"}
+              </Tag>
             </div>
-            <p className="mt-1.5 text-xs text-[#5B5B57]">
-              Pre-funded Testnet accounts for Meridian Labs, Northstar Corp, 3 team members, and the
-              Company Auditor—running real client-side UltraHonk proofs on Stellar Testnet with zero
-              extension setup.
+            <p className="mt-1.5 text-xs leading-relaxed text-[#52514D]">
+              Pre-funded accounts for Meridian Labs, Northstar Corp, three team members, and the
+              Company Auditor. Every transfer generates a real client-side UltraHonk proof.
             </p>
           </div>
 
           {connectedWallet ? (
-            <div className="rounded-[8px] border border-[#D4E4D2] bg-[#EDF3EC]/50 p-4">
+            <div className="rounded-[10px] bg-[#EAF5F0]/70 p-4 shadow-[inset_0_0_0_1px_rgba(14,111,78,0.16)]">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#346538]">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0E6F4E]">
                   <ShieldCheck size={15} weight="bold" />
-                  Passkey Smart Account Connected
+                  Passkey Smart Account connected
                 </span>
-                <Badge tone="blue">WebAuthn P-256</Badge>
+                <Tag tone="emerald">WebAuthn P-256</Tag>
               </div>
-              <div className="mt-3 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#5B5B57]">Smart Account (C...)</span>
+
+              <div className="mt-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#52514D]">Smart account</span>
                   <CopyChip value={connectedWallet.contractId} explorerKind="contract" />
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#5B5B57]">Confidential Recovery Seed</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#52514D]">Confidential recovery scalar</span>
                   <CopyChip
                     value={connectedWallet.confidentialSkHex}
-                    display={`${connectedWallet.confidentialSkHex.slice(0, 10)}…`}
+                    display={`${connectedWallet.confidentialSkHex.slice(0, 12)}…`}
                   />
                 </div>
               </div>
-              <p className="mt-2.5 text-[11px] text-[#5B5B57]">
-                Back up this recovery scalar: WebAuthn ECDSA assertions are non-deterministic, so
-                your Grumpkin commitment openings derive from this local recovery seed.
+
+              <p className="mt-3 text-[11.5px] leading-relaxed text-[#52514D]">
+                Back up this recovery scalar. Because WebAuthn ECDSA assertions are non-deterministic,
+                Grumpkin balance openings derive from this local seed.
               </p>
-              <button
+
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={onDisconnect}
-                className="vire-btn-secondary mt-3 w-full py-2 text-xs"
+                className="mt-3.5 w-full"
               >
-                Switch Back to Guided Sandbox
-              </button>
+                Return to guided sandbox
+              </Button>
             </div>
           ) : (
-            <div className="rounded-[8px] border border-[#EAEAEA] bg-white p-4">
-              <div className="flex items-center gap-2">
-                <Fingerprint size={18} weight="bold" className="text-[#111111]" />
-                <span className="text-sm font-semibold text-[#111111]">
-                  Deploy Your Own Gasless Passkey Account
-                </span>
+            <div className="rounded-[10px] bg-white p-4 shadow-[inset_0_0_0_1px_rgba(20,20,19,0.08)]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Fingerprint size={16} weight="bold" className="text-[#141413]" />
+                  <span className="text-[13px] font-medium text-[#141413]">
+                    Deploy a gasless Passkey account
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] text-[#7A7974]">97.26M / 100M CPU</span>
               </div>
-              <p className="mt-1.5 text-xs text-[#5B5B57]">
-                Uses OpenZeppelin <code className="font-mono">stellar-accounts v0.8.0</code> +
-                WebAuthn P-256 verifier on Testnet, sponsored gaslessly via OpenZeppelin Relayer
-                Channels (benchmarked at <span className="font-mono">97.26M / 100M</span> CPU for
-                single-signer confidential transfers).
+
+              <p className="mt-1.5 text-xs leading-relaxed text-[#52514D]">
+                Deploys OpenZeppelin <code className="font-mono text-[#141413]">stellar-accounts v0.8.0</code>{" "}
+                with native P-256 verification, sponsored via OpenZeppelin Relayer Channels.
               </p>
-              <label className="mt-3 block text-xs font-medium text-[#4A4A47]">
-                Passkey Account Label
-                <input
+
+              <div className="mt-3.5">
+                <FieldLabel>Account label</FieldLabel>
+                <Input
                   type="text"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  className="mt-1 w-full rounded-[6px] border border-[#E2E2DE] bg-[#FBFBFA] px-3 py-2 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+                  className="font-mono"
                 />
-              </label>
+              </div>
+
               {error && (
-                <p className="mt-2 rounded bg-[#FDEBEC] px-3 py-2 text-xs text-[#9F2F2D]">{error}</p>
+                <p className="mt-2.5 rounded-[7px] bg-[#FEF3F2] px-3 py-2 text-xs text-[#B42318]">
+                  {error}
+                </p>
               )}
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleCreate}
-                  className="vire-btn-primary inline-flex items-center justify-center gap-1.5 px-3 py-2"
-                >
-                  <Fingerprint size={15} weight="bold" />
-                  {busy ? "Deploying…" : "Create Passkey"}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleConnect}
-                  className="vire-btn-secondary inline-flex items-center justify-center gap-1.5 px-3 py-2"
-                >
-                  <Key size={15} weight="bold" />
-                  Reconnect Existing
-                </button>
+
+              <div className="mt-3.5 grid grid-cols-2 gap-2">
+                <Button type="button" variant="default" disabled={busy} onClick={handleCreate}>
+                  <Fingerprint size={14} weight="bold" />
+                  {busy ? "Deploying…" : "Create passkey"}
+                </Button>
+                <Button type="button" variant="secondary" disabled={busy} onClick={handleConnect}>
+                  <Key size={14} weight="bold" />
+                  Reconnect
+                </Button>
               </div>
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,16 +1,32 @@
 import React, { useState } from "react";
 import {
+  CaretDown,
   DownloadSimple,
   Eye,
   EyeSlash,
   Key,
-  Lock,
-  LockOpen,
   ShieldCheck,
 } from "@phosphor-icons/react";
 import { exportAuditCsv, formatUsdc } from "@vire/sdk";
 import type { WorkspaceSnapshot } from "../lib/vire-runtime";
-import { Badge, CopyChip, truncateMid } from "./UiPrimitives";
+import {
+  Button,
+  CopyChip,
+  Input,
+  SegmentedControl,
+  Tag,
+  XRayAmount,
+  truncateMid,
+  type SegmentOption,
+} from "./ui/primitives";
+import { cn } from "../lib/utils";
+
+type XRayMode = "public" | "auditor";
+
+const XRAY_MODES: readonly SegmentOption<XRayMode>[] = [
+  { id: "public", label: "Public Chain", icon: <EyeSlash size={13} weight="bold" /> },
+  { id: "auditor", label: "Auditor View", icon: <Eye size={13} weight="bold" /> },
+];
 
 export function AuditorView({
   snapshot,
@@ -24,6 +40,7 @@ export function AuditorView({
   onClearAuditorKey: () => Promise<void>;
 }) {
   const [draftKey, setDraftKey] = useState(auditorKeyInput);
+  const [showManualKey, setShowManualKey] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const unlocked = snapshot.report.totals.auditorUnlocked;
@@ -32,11 +49,18 @@ export function AuditorView({
   const labelFor = (addr: string) =>
     snapshot.addressLabels[addr] ?? truncateMid(addr, 6, 5);
 
-  const handleLoadDemoKey = async () => {
+  const handleModeChange = async (mode: XRayMode) => {
+    if (loading) return;
     setLoading(true);
     try {
-      setDraftKey(demoViewKey);
-      await onApplyAuditorKey(demoViewKey);
+      if (mode === "auditor") {
+        const keyToUse = draftKey.trim() || demoViewKey;
+        setDraftKey(keyToUse);
+        await onApplyAuditorKey(keyToUse);
+      } else {
+        setDraftKey("");
+        await onClearAuditorKey();
+      }
     } finally {
       setLoading(false);
     }
@@ -44,19 +68,10 @@ export function AuditorView({
 
   const handleApplyManual = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!draftKey.trim()) return;
     setLoading(true);
     try {
       await onApplyAuditorKey(draftKey);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLock = async () => {
-    setLoading(true);
-    try {
-      setDraftKey("");
-      await onClearAuditorKey();
     } finally {
       setLoading(false);
     }
@@ -74,225 +89,244 @@ export function AuditorView({
   };
 
   return (
-    <div className="animate-enter space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EAEAEA] pb-6">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#787774]">
-            Compliance & Accounting · Scoped Read-Only Auditor View Key (auditor_id ={" "}
-            {snapshot.deployment.auditorId})
+    <div className="vire-stagger space-y-8">
+      {/* Header + Signature X-Ray Mode Switch */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="max-w-[58ch]">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
+            Compliance & reconciliation · auditor_id = {snapshot.deployment.auditorId}
           </p>
-          <h1 className="font-editorial mt-1.5 text-3xl font-medium text-[#111111] sm:text-4xl">
-            X-Ray Ledger: Public Chain vs. Auditor Books.
+          <h1 className="font-editorial mt-2 text-[34px] font-normal text-[#141413] sm:text-[42px]">
+            Public chain vs. auditor books.
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="vire-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
-        >
-          <DownloadSimple size={15} weight="bold" />
-          Export Reconciled CSV
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SegmentedControl
+            ariaLabel="Ledger X-Ray visibility mode"
+            options={XRAY_MODES}
+            value={unlocked ? "auditor" : "public"}
+            onChange={(m) => void handleModeChange(m)}
+            variant="ink"
+          />
+          <Button type="button" variant="secondary" size="md" onClick={handleExportCsv}>
+            <DownloadSimple size={14} weight="bold" />
+            Export CSV
+          </Button>
+        </div>
       </div>
 
-      {/* Read-Only Auditor View Key Toggle Bar */}
-      <div
-        className={`vire-card p-5 ${
-          unlocked ? "border-[#D4E4D2] bg-[#EDF3EC]/35" : "border-[#EAEAEA] bg-white"
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            {unlocked ? (
-              <LockOpen size={20} weight="bold" className="mt-0.5 text-[#346538]" />
-            ) : (
-              <Lock size={20} weight="bold" className="mt-0.5 text-[#9F2F2D]" />
-            )}
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-semibold text-[#111111]">
-                  {unlocked
-                    ? "Auditor View Unlocked (Read-Only Decryption Active)"
-                    : "Public Chain View (What Competitors & Stellar Expert See)"}
-                </h2>
-                <Badge tone={unlocked ? "green" : "red"}>
-                  {unlocked ? "Zero Spend Authority" : "Amounts Encrypted"}
-                </Badge>
-              </div>
-              <p className="mt-1 text-xs text-[#5B5B57]">
-                {unlocked
-                  ? "Client-side Grumpkin decryption active. Every confidential payout below is decrypted directly from Protocol 30 Testnet events with dual-channel circuit agreement."
-                  : "No auditor key loaded. Toggle Auditor View to decrypt exact payroll amounts client-side without employee cooperation or holding any spending keys."}
-              </p>
-            </div>
+      {/* Quiet Key Status & Collapsible Custom Key Bar */}
+      <section className="vire-surface overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Tag tone={unlocked ? "emerald" : "crimson"} dot>
+              {unlocked ? "Auditor view unlocked · Read-only" : "Public chain view · Encrypted"}
+            </Tag>
+            <span className="text-xs text-[#52514D]">
+              {unlocked
+                ? "Client-side Grumpkin decryption active with dual-channel circuit agreement and zero spend authority."
+                : "Viewing raw Stellar Testnet ciphertexts exactly as competitors and explorers see them."}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {unlocked ? (
-              <button
-                type="button"
-                disabled={loading}
-                onClick={handleLock}
-                className="vire-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
-              >
-                <EyeSlash size={15} weight="bold" />
-                Switch to Public X-Ray View
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={loading}
-                onClick={handleLoadDemoKey}
-                className="vire-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs"
-              >
-                <Eye size={15} weight="bold" />
-                {loading ? "Decrypting Events…" : "Load Read-Only Auditor View Key"}
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowManualKey((v) => !v)}
+            className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#52514D] transition-colors duration-150 hover:text-[#141413]"
+          >
+            <Key size={13} weight="bold" />
+            <span>{showManualKey ? "Hide key input" : "Custom view key"}</span>
+            <CaretDown
+              size={12}
+              weight="bold"
+              className={cn(
+                "transition-transform duration-150 ease-out",
+                showManualKey && "rotate-180",
+              )}
+            />
+          </button>
         </div>
 
-        <form onSubmit={handleApplyManual} className="mt-4 flex flex-wrap gap-2 border-t border-[#EAEAEA] pt-3.5">
-          <div className="relative flex-1">
-            <Key
-              size={14}
-              weight="bold"
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#787774]"
-            />
-            <input
+        {showManualKey && (
+          <form
+            onSubmit={handleApplyManual}
+            className="vire-enter flex flex-wrap items-center gap-2 border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-5 py-3.5"
+          >
+            <Input
               type="text"
               value={draftKey}
               onChange={(e) => setDraftKey(e.target.value)}
-              placeholder="Paste 64-hex read-only Auditor View Key (Grumpkin scalar k_aud)..."
-              className="w-full rounded-[6px] border border-[#E2E2DE] bg-white py-1.5 pl-8 pr-3 font-mono text-xs text-[#111111] focus:border-[#111111] focus:outline-none"
+              placeholder="Paste 64-hex Grumpkin read-only Auditor View Key (k_aud)…"
+              className="flex-1 font-mono text-xs"
             />
-          </div>
-          <button
-            type="submit"
-            disabled={loading || !draftKey.trim()}
-            className="vire-btn-secondary px-3.5 py-1.5 text-xs"
-          >
-            Decrypt with Key
-          </button>
-        </form>
-      </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setDraftKey(demoViewKey)}
+            >
+              Fill sandbox key
+            </Button>
+            <Button type="submit" size="sm" disabled={loading || !draftKey.trim()}>
+              {loading ? "Decrypting…" : "Decrypt"}
+            </Button>
+          </form>
+        )}
+      </section>
 
-      {/* Penny-Accurate Reconciliation Totals */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="vire-card p-5">
-          <p className="text-xs font-medium text-[#787774]">1. Inbound CAP-84 Invoices</p>
-          <p className="tabular-nums mt-2 font-mono text-2xl font-semibold text-[#111111]">
-            {formatUsdc(snapshot.report.totals.totalInboundMuxed)}
-          </p>
-          <p className="mt-1 text-xs text-[#787774]">Public · {snapshot.report.inboundMuxedDeposits.length} W-deposits</p>
-        </div>
-
-        <div className="vire-card p-5">
-          <p className="text-xs font-medium text-[#787774]">2. Lump-Sum Shielded</p>
-          <p className="tabular-nums mt-2 font-mono text-2xl font-semibold text-[#111111]">
-            {formatUsdc(snapshot.report.totals.totalShielded)}
-          </p>
-          <p className="mt-1 text-xs text-[#787774]">
-            Proofless vault deposit · {snapshot.report.shieldBatches.length} batch(es)
-          </p>
-        </div>
-
-        <div className="vire-card p-5">
-          <p className="text-xs font-medium text-[#787774]">3. Confidential Payroll Out</p>
-          <p className="tabular-nums mt-2 font-mono text-2xl font-semibold text-[#111111]">
-            {unlocked ? formatUsdc(snapshot.report.totals.totalDecryptedPayrollOut) : "ENCRYPTED"}
-          </p>
-          <div className="mt-1.5">
-            {unlocked ? (
-              <Badge tone="green">
-                <ShieldCheck size={12} weight="bold" />
-                Dual-Channel Verified
-              </Badge>
-            ) : (
-              <Badge tone="red">Hidden On-Chain</Badge>
-            )}
-          </div>
-        </div>
-
-        <div className="vire-card p-5">
-          <p className="text-xs font-medium text-[#787774]">4. Unshielded Vault Reserve</p>
-          <p className="tabular-nums mt-2 font-mono text-2xl font-semibold text-[#111111]">
-            {formatUsdc(snapshot.report.totals.unshieldedVaultBalance)}
-          </p>
-          <p className="mt-1 text-xs text-[#787774]">
-            Live SAC balance on <code className="font-mono">C_vault</code>
-          </p>
-        </div>
-      </div>
-
-      {/* X-Ray Confidential Payroll Table */}
-      <div className="vire-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAEAEA] px-6 py-4">
-          <div>
-            <h3 className="text-sm font-semibold text-[#111111]">
-              Confidential Payroll & Withdrawal Ledger ({snapshot.report.payrollEntries.length})
-            </h3>
-            <p className="mt-0.5 text-xs text-[#787774]">
-              {unlocked
-                ? "Showing raw on-chain ciphertexts alongside live client-side Auditor View Key decryption."
-                : "Public chain explorer view: addresses are visible for compliance, while every transfer amount & balance is cryptographically hidden."}
+      {/* Unified 4-Column Penny-Accurate Reconciliation Strip */}
+      <section className="vire-surface overflow-hidden">
+        <div className="grid grid-cols-1 divide-y divide-[#141413]/[0.07] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          <div className="p-5">
+            <p className="text-xs font-medium text-[#7A7974]">1. Inbound CAP-84</p>
+            <p className="tabular-nums mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-[#141413]">
+              {formatUsdc(snapshot.report.totals.totalInboundMuxed)}
+            </p>
+            <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
+              Public · {snapshot.report.inboundMuxedDeposits.length} W-deposits
             </p>
           </div>
-          <Badge tone={unlocked ? "green" : "red"}>
-            {unlocked ? "Auditor Decrypted" : "Public Chain X-Ray"}
-          </Badge>
+
+          <div className="p-5">
+            <p className="text-xs font-medium text-[#7A7974]">2. Lump-sum shielded</p>
+            <p className="tabular-nums mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-[#141413]">
+              {formatUsdc(snapshot.report.totals.totalShielded)}
+            </p>
+            <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
+              {snapshot.report.shieldBatches.length} proofless vault batch
+              {snapshot.report.shieldBatches.length === 1 ? "" : "es"}
+            </p>
+          </div>
+
+          <div className={cn("p-5 transition-colors duration-200", unlocked && "bg-[#EAF5F0]/45")}>
+            <p className="text-xs font-medium text-[#7A7974]">3. Confidential payroll out</p>
+            <div className="mt-2 flex items-center justify-start">
+              <XRayAmount
+                unlocked={unlocked}
+                large
+                value={formatUsdc(snapshot.report.totals.totalDecryptedPayrollOut)}
+              />
+            </div>
+            <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
+              {unlocked ? (
+                <span className="inline-flex items-center gap-1 font-medium text-[#0E6F4E]">
+                  <ShieldCheck size={12} weight="bold" />
+                  Dual-channel verified
+                </span>
+              ) : (
+                "Hidden on public chain"
+              )}
+            </p>
+          </div>
+
+          <div className="p-5">
+            <p className="text-xs font-medium text-[#7A7974]">4. Unshielded reserve</p>
+            <p className="tabular-nums mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-[#141413]">
+              {formatUsdc(snapshot.report.totals.unshieldedVaultBalance)}
+            </p>
+            <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
+              Live SAC balance on <code className="font-mono text-[#52514D]">C_vault</code>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* X-Ray Confidential Payroll Ledger Table */}
+      <section className="vire-surface overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/[0.07] px-6 py-4">
+          <div>
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
+                Confidential payroll & withdrawal ledger
+              </h2>
+              <span className="font-mono text-xs text-[#7A7974]">
+                {snapshot.report.payrollEntries.length}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-[#7A7974]">
+              {unlocked
+                ? "Raw on-chain ciphertexts alongside live client-side Auditor View Key decryption."
+                : "Addresses stay auditable while every transfer amount and post-balance remains cryptographically hidden."}
+            </p>
+          </div>
+          {!unlocked && (
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              disabled={loading}
+              onClick={() => void handleModeChange("auditor")}
+            >
+              <Eye size={14} weight="bold" />
+              {loading ? "Decrypting…" : "Unlock Auditor View"}
+            </Button>
+          )}
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#EAEAEA] bg-[#F7F6F3] text-[11px] uppercase tracking-wider text-[#787774]">
+              <tr className="border-b border-[#141413]/[0.07] bg-[#FBFBF9] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
                 <th className="px-6 py-3 font-medium">Ledger / Tx</th>
                 <th className="px-4 py-3 font-medium">Counterparties</th>
-                <th className="px-4 py-3 font-medium">Raw Public Chain Data (Stellar Expert)</th>
+                <th className="px-4 py-3 font-medium">On-chain ciphertext (Stellar Expert)</th>
                 <th className="px-6 py-3 text-right font-medium">
-                  {unlocked ? "Auditor Decrypted Amount" : "Public Amount"}
+                  {unlocked ? "Auditor decrypted" : "Public chain"}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EAEAEA]">
+            <tbody className="divide-y divide-[#141413]/[0.06]">
               {snapshot.report.payrollEntries.map((row) => (
-                <tr key={row.cursor} className="hover:bg-[#FBFBFA]">
+                <tr
+                  key={row.cursor}
+                  className="transition-colors duration-150 hover:bg-[#FAF9F6]"
+                >
                   <td className="whitespace-nowrap px-6 py-3.5">
-                    <div className="font-mono text-[#111111]">#{row.ledger}</div>
+                    <div className="font-mono font-medium text-[#141413]">#{row.ledger}</div>
                     <div className="mt-1">
                       <CopyChip value={row.txHash} explorerKind="tx" />
                     </div>
                   </td>
+
                   <td className="px-4 py-3.5">
-                    <div className="font-medium text-[#111111]">
-                      {labelFor(row.from)} → {labelFor(row.to)}
+                    <div className="text-[13px] font-medium text-[#141413]">
+                      {labelFor(row.from)} <span className="text-[#9A9993]">→</span>{" "}
+                      {labelFor(row.to)}
                     </div>
-                    <div className="mt-1">
-                      <Badge tone={row.type === "transfer" ? "blue" : "yellow"}>
-                        {row.type === "transfer" ? "Confidential Transfer" : "Unshield Withdraw"}
-                      </Badge>
+                    <div className="mt-1 text-[11px] text-[#7A7974]">
+                      {row.type === "transfer" ? "Confidential transfer" : "Unshield withdrawal"}
                     </div>
                   </td>
-                  <td className="px-4 py-3.5 font-mono text-[11px] text-[#5B5B57]">
-                    <div>r_e: {row.publicView.ephemeralKeyHex.slice(0, 20)}…</div>
-                    <div>v_tilde: {row.publicView.encryptedAmountHex.slice(0, 20)}…</div>
-                    <div>v_aud_s: {row.publicView.auditorCipherHex.slice(0, 20)}…</div>
+
+                  <td className="px-4 py-3.5 font-mono text-[11px] leading-relaxed text-[#7A7974]">
+                    <div>
+                      <span className="text-[#9A9993]">r_e </span>
+                      {row.publicView.ephemeralKeyHex.slice(0, 18)}…
+                    </div>
+                    <div>
+                      <span className="text-[#9A9993]">v_tilde </span>
+                      {row.publicView.encryptedAmountHex.slice(0, 18)}…
+                    </div>
+                    <div>
+                      <span className="text-[#9A9993]">v_aud_s </span>
+                      {row.publicView.auditorCipherHex.slice(0, 18)}…
+                    </div>
                   </td>
+
                   <td className="whitespace-nowrap px-6 py-3.5 text-right">
-                    {unlocked && row.auditorView ? (
-                      <div>
-                        <p className="tabular-nums font-mono text-sm font-semibold text-[#346538]">
-                          {formatUsdc(row.auditorView.amount)}
-                        </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-[#787774]">
-                          Post-bal: {formatUsdc(row.auditorView.senderPostBalance)}
-                        </p>
-                      </div>
-                    ) : row.type === "withdraw" ? (
-                      <Badge tone="yellow">Public Exit Boundary</Badge>
+                    {row.type === "withdraw" && !unlocked ? (
+                      <Tag tone="amber">Public exit boundary</Tag>
                     ) : (
-                      <Badge tone="red">??? (Encrypted)</Badge>
+                      <XRayAmount
+                        unlocked={unlocked && Boolean(row.auditorView)}
+                        value={row.auditorView ? formatUsdc(row.auditorView.amount) : undefined}
+                        subtext={
+                          row.auditorView
+                            ? `Post-bal ${formatUsdc(row.auditorView.senderPostBalance)}`
+                            : undefined
+                        }
+                      />
                     )}
                   </td>
                 </tr>
@@ -300,30 +334,31 @@ export function AuditorView({
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      {/* Linked Inbound CAP-84 Invoices & Lump-Sum Shield Anchors */}
+      {/* Supporting Audit Trail Anchors */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="vire-card overflow-hidden">
-          <div className="border-b border-[#EAEAEA] px-6 py-4">
-            <h3 className="text-sm font-semibold text-[#111111]">
-              Inbound CAP-84 Muxed Deposits ({snapshot.report.inboundMuxedDeposits.length})
-            </h3>
+        <section className="vire-surface overflow-hidden">
+          <div className="flex items-baseline justify-between border-b border-[#141413]/[0.07] px-5 py-3.5">
+            <h3 className="text-[13px] font-semibold text-[#141413]">Inbound CAP-84 deposits</h3>
+            <span className="font-mono text-xs text-[#7A7974]">
+              {snapshot.report.inboundMuxedDeposits.length}
+            </span>
           </div>
-          <div className="divide-y divide-[#EAEAEA]">
+          <div className="divide-y divide-[#141413]/[0.06]">
             {snapshot.report.inboundMuxedDeposits.slice(0, 8).map((d, idx) => (
               <div
                 key={`${d.txHash}-${idx}`}
-                className="flex items-center justify-between px-6 py-3 text-xs"
+                className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
               >
                 <div>
-                  <span className="font-mono font-semibold text-[#111111]">
-                    Invoice #{d.invoiceId.toString()}
+                  <span className="font-mono font-medium text-[#141413]">
+                    #{d.invoiceId.toString()}
                   </span>
-                  <span className="ml-2 text-[#787774]">from {labelFor(d.from)}</span>
+                  <span className="ml-2 text-[#7A7974]">{labelFor(d.from)}</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <span className="tabular-nums font-mono font-semibold text-[#111111]">
+                  <span className="tabular-nums font-mono font-medium text-[#141413]">
                     {formatUsdc(d.amount)}
                   </span>
                   <CopyChip value={d.txHash} explorerKind="tx" />
@@ -331,30 +366,31 @@ export function AuditorView({
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        <div className="vire-card overflow-hidden">
-          <div className="border-b border-[#EAEAEA] px-6 py-4">
-            <h3 className="text-sm font-semibold text-[#111111]">
-              Lump-Sum Shield Batches ({snapshot.report.shieldBatches.length})
-            </h3>
+        <section className="vire-surface overflow-hidden">
+          <div className="flex items-baseline justify-between border-b border-[#141413]/[0.07] px-5 py-3.5">
+            <h3 className="text-[13px] font-semibold text-[#141413]">Lump-sum shield batches</h3>
+            <span className="font-mono text-xs text-[#7A7974]">
+              {snapshot.report.shieldBatches.length}
+            </span>
           </div>
-          <div className="divide-y divide-[#EAEAEA]">
+          <div className="divide-y divide-[#141413]/[0.06]">
             {snapshot.report.shieldBatches.map((s) => (
               <div
                 key={s.txHash}
-                className="flex items-center justify-between px-6 py-3 text-xs"
+                className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
               >
-                <div>
-                  <span className="font-mono font-semibold text-[#111111]">
+                <div className="min-w-0 truncate">
+                  <span className="font-mono font-medium text-[#141413]">
                     Batch #{s.batchId.toString()}
                   </span>
-                  <span className="ml-2 text-[#787774]">
-                    linked invoices: {s.invoiceIds.map((id) => `#${id}`).join(", ")}
+                  <span className="ml-2 text-[#7A7974]">
+                    {s.invoiceIds.map((id) => `#${id}`).join(", ")}
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <span className="tabular-nums font-mono font-semibold text-[#111111]">
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <span className="tabular-nums font-mono font-medium text-[#141413]">
                     {formatUsdc(s.amount)}
                   </span>
                   <CopyChip value={s.txHash} explorerKind="tx" />
@@ -362,7 +398,7 @@ export function AuditorView({
               </div>
             ))}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
