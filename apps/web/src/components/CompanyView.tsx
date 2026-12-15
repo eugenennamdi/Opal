@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
+  CaretDown,
   CaretRight,
   PaperPlaneTilt,
   Plus,
@@ -24,17 +25,18 @@ import { TreasuryFlowBar } from "./TreasuryFlowBar";
 import { cn } from "../lib/utils";
 
 type DockAction = "pay" | "shield" | "invoice";
-type RailFilter = "all" | "RAW_SAC_W" | "HOSTED_VAULT";
+type InvoiceFilter = "all" | "PAID" | "OPEN";
 
 const DOCK_TABS: readonly SegmentOption<DockAction>[] = [
-  { id: "pay", label: "Pay privately" },
-  { id: "shield", label: "Shield budget" },
-  { id: "invoice", label: "Issue invoice" },
+  { id: "pay", label: "Pay team" },
+  { id: "shield", label: "Fund payroll" },
+  { id: "invoice", label: "New invoice" },
 ];
 
 export function CompanyView({
   snapshot,
   busy,
+  inspectorMode,
   inspectedInvoice,
   onInspectInvoice,
   onOpenAuditor,
@@ -44,6 +46,7 @@ export function CompanyView({
 }: {
   snapshot: WorkspaceSnapshot;
   busy: boolean;
+  inspectorMode: boolean;
   inspectedInvoice: InvoiceRecord | null;
   onInspectInvoice: (inv: InvoiceRecord | null) => void;
   onOpenAuditor: () => void;
@@ -63,7 +66,8 @@ export function CompanyView({
         ? "shield"
         : "invoice";
   const [dock, setDock] = useState<DockAction>(initialDock);
-  const [railFilter, setRailFilter] = useState<RailFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<InvoiceFilter>("all");
+  const [showTestDeposits, setShowTestDeposits] = useState(false);
 
   const nextIdSuggestion =
     snapshot.invoices.reduce((max, inv) => {
@@ -73,7 +77,7 @@ export function CompanyView({
 
   const [invId, setInvId] = useState(String(nextIdSuggestion));
   const [invAmount, setInvAmount] = useState("4200");
-  const [invMemo, setInvMemo] = useState("Q1 Infrastructure & Telemetry Retainer");
+  const [invMemo, setInvMemo] = useState("Q1 Infrastructure & Support Retainer — Northstar Corp");
   const [invDueDays, setInvDueDays] = useState("14");
 
   const liveVaultNum = Number(snapshot.report.vaultStats.liveBalance) / 1e7;
@@ -99,10 +103,29 @@ export function CompanyView({
     }
   }, [invId, snapshot.deployment.contracts.vault]);
 
-  const filteredInvoices = useMemo(() => {
-    if (railFilter === "all") return snapshot.invoices;
-    return snapshot.invoices.filter((i) => i.rail === railFilter);
-  }, [snapshot.invoices, railFilter]);
+  // Separate real numbered client invoices from automated CLI verification test deposits (> 100000)
+  const { clientInvoices, verificationDeposits } = useMemo(() => {
+    const client: InvoiceRecord[] = [];
+    const tests: InvoiceRecord[] = [];
+    for (const inv of snapshot.invoices) {
+      if (inv.id >= 100000n && inv.memoLabel.startsWith("Ad-hoc W-Address Deposit")) {
+        tests.push(inv);
+      } else {
+        client.push(inv);
+      }
+    }
+    return { clientInvoices: client, verificationDeposits: tests };
+  }, [snapshot.invoices]);
+
+  const visibleInvoices = useMemo(() => {
+    const pool =
+      showTestDeposits || inspectorMode
+        ? [...clientInvoices, ...verificationDeposits]
+        : clientInvoices;
+    if (statusFilter === "all") return pool;
+    if (statusFilter === "PAID") return pool.filter((i) => i.status === "PAID");
+    return pool.filter((i) => i.status === "OPEN" || i.status === "PARTIAL");
+  }, [clientInvoices, verificationDeposits, showTestDeposits, inspectorMode, statusFilter]);
 
   const totalActiveCapital =
     snapshot.report.vaultStats.liveBalance + snapshot.company.totalConfidential;
@@ -139,32 +162,31 @@ export function CompanyView({
 
   return (
     <div className="vire-stagger space-y-7">
-      {/* Verdict-First Treasury Header (Mercury × Stripe pattern) */}
+      {/* Verdict-First Business Header */}
       <div className="flex flex-col gap-5 border-b border-[#141413]/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-[540px]">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
-            {snapshot.company.name} · Protocol 30
+          <p className="text-xs font-medium text-[#7A7974]">
+            Meridian Labs · Business Overview
           </p>
-          <h1 className="font-editorial mt-2 text-[32px] font-normal text-[#141413] sm:text-[38px]">
-            Collect on unique addresses.
+          <h1 className="font-editorial mt-1.5 text-[32px] font-normal text-[#141413] sm:text-[38px]">
+            Invoice clients normally.
             <br />
-            Pay teams privately.
+            Pay your team privately.
           </h1>
         </div>
 
         <div className="shrink-0 text-left lg:text-right">
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
-            Active Treasury Liquidity
-          </p>
+          <p className="text-xs font-medium text-[#7A7974]">Total available balance</p>
           <p className="tabular-nums mt-1.5 font-mono text-[30px] font-medium leading-none tracking-[-0.03em] text-[#141413]">
             {formatUsdc(totalActiveCapital)}
           </p>
         </div>
       </div>
 
-      {/* Interactive SVG Closed-Loop Protocol 30 Flow Schematic */}
+      {/* Interactive Capital Flow Bar */}
       <TreasuryFlowBar
         snapshot={snapshot}
+        inspectorMode={inspectorMode}
         onSelectStage={(stage) => {
           if (stage === "auditor") {
             onOpenAuditor();
@@ -174,34 +196,33 @@ export function CompanyView({
         }}
       />
 
-      {/* Main 12-Col Asymmetric Workspace: Left 7 Workhorse Ledger · Right 5 Action Dock */}
+      {/* Main 12-Col Asymmetric Workspace */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Left: Filterable Inbound Invoice Ledger (click row -> Slide-Over Inspector Sheet) */}
+        {/* Left 7 cols: Clean Client Invoices Ledger */}
         <section className="vire-surface overflow-hidden lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/[0.07] px-5 py-3.5">
             <div className="flex items-baseline gap-2">
               <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
-                Inbound invoice ledger
+                Client invoices
               </h2>
-              <span className="font-mono text-xs text-[#7A7974]">{filteredInvoices.length}</span>
+              <span className="font-mono text-xs text-[#7A7974]">{visibleInvoices.length}</span>
             </div>
 
-            {/* Quiet Rail Filter Pills */}
             <div className="flex items-center gap-1 rounded-[7px] bg-[#F3F2EE] p-0.5 text-[11px]">
               {(
                 [
                   { id: "all", label: "All" },
-                  { id: "RAW_SAC_W", label: "Raw W-SAC" },
-                  { id: "HOSTED_VAULT", label: "Hosted" },
+                  { id: "PAID", label: "Paid" },
+                  { id: "OPEN", label: "Open" },
                 ] as const
               ).map((f) => (
                 <button
                   key={f.id}
                   type="button"
-                  onClick={() => setRailFilter(f.id)}
+                  onClick={() => setStatusFilter(f.id)}
                   className={cn(
-                    "cursor-pointer rounded-[5px] px-2 py-0.5 font-medium transition-colors duration-150",
-                    railFilter === f.id
+                    "cursor-pointer rounded-[5px] px-2.5 py-0.5 font-medium transition-colors duration-150",
+                    statusFilter === f.id
                       ? "bg-white text-[#141413] shadow-[0_1px_2px_rgba(20,20,19,0.06)]"
                       : "text-[#7A7974] hover:text-[#141413]",
                   )}
@@ -213,113 +234,147 @@ export function CompanyView({
           </div>
 
           <div className="divide-y divide-[#141413]/[0.06]">
-            {filteredInvoices.slice(0, 8).map((inv) => (
-              <div
-                key={inv.id.toString()}
-                role="button"
-                tabIndex={0}
-                onClick={() => onInspectInvoice(inv)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onInspectInvoice(inv);
-                  }
-                }}
-                className="group flex cursor-pointer items-center justify-between gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-[#FAF9F6]"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="shrink-0 font-mono text-xs font-medium text-[#141413]">
-                      #{inv.id.toString()}
-                    </span>
-                    <span className="min-w-0 truncate text-[13px] text-[#2F2F2C]">
-                      {inv.memoLabel}
-                    </span>
-                    <Tag
-                      tone={
-                        inv.status === "PAID"
-                          ? "emerald"
-                          : inv.status === "PARTIAL"
-                            ? "amber"
-                            : "neutral"
-                      }
-                      dot
-                      className="shrink-0"
-                    >
-                      {inv.status === "PAID"
-                        ? "Settled"
-                        : inv.status === "PARTIAL"
-                          ? "Partial"
-                          : "Open"}
-                    </Tag>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#7A7974]">
-                    <span className="font-mono text-[#52514D]">
-                      {inv.muxedAddress.slice(0, 10)}…{inv.muxedAddress.slice(-6)}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {inv.rail === "RAW_SAC_W"
-                        ? "Raw W-SAC"
-                        : inv.rail === "HOSTED_VAULT"
-                          ? "Hosted vault"
-                          : inv.rail === "MIXED"
-                            ? "Mixed rails"
-                            : "Awaiting settlement"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <p className="tabular-nums font-mono text-[13.5px] font-medium text-[#141413]">
-                      {formatUsdc(
-                        inv.effectivePaidAmount > 0n ? inv.effectivePaidAmount : inv.expectedAmount,
-                      )}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[10.5px] text-[#9A9993]">
-                      {inv.txHashes[0] ? `${inv.txHashes[0].slice(0, 6)}…${inv.txHashes[0].slice(-4)}` : "Pending"}
-                    </p>
-                  </div>
-                  <CaretRight
-                    size={13}
-                    weight="bold"
-                    className="text-[#C4C3BD] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#141413]"
-                  />
-                </div>
+            {visibleInvoices.length === 0 ? (
+              <div className="px-5 py-10 text-center text-xs text-[#7A7974]">
+                No invoices match this filter. Create a new invoice on the right.
               </div>
-            ))}
+            ) : (
+              visibleInvoices.slice(0, 8).map((inv) => (
+                <div
+                  key={inv.id.toString()}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onInspectInvoice(inv)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onInspectInvoice(inv);
+                    }
+                  }}
+                  className="group flex cursor-pointer items-center justify-between gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-[#FAF9F6]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="shrink-0 font-mono text-xs font-medium text-[#141413]">
+                        #{inv.id.toString()}
+                      </span>
+                      <span className="min-w-0 truncate text-[13px] text-[#2F2F2C]">
+                        {inv.memoLabel}
+                      </span>
+                      <Tag
+                        tone={
+                          inv.status === "PAID"
+                            ? "emerald"
+                            : inv.status === "PARTIAL"
+                              ? "amber"
+                              : "neutral"
+                        }
+                        dot
+                        className="shrink-0"
+                      >
+                        {inv.status === "PAID"
+                          ? "Paid"
+                          : inv.status === "PARTIAL"
+                            ? "Partial"
+                            : "Open"}
+                      </Tag>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#7A7974]">
+                      <span>
+                        {inv.rail === "RAW_SAC_W"
+                          ? inspectorMode
+                            ? "Raw W-SAC transfer"
+                            : "Direct wallet transfer"
+                          : inv.rail === "HOSTED_VAULT"
+                            ? inspectorMode
+                              ? "Hosted vault call"
+                              : "Hosted invoice checkout"
+                            : "Awaiting payment"}
+                      </span>
+                      {inspectorMode && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono text-[#52514D]">
+                            {inv.muxedAddress.slice(0, 10)}…{inv.muxedAddress.slice(-6)}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <p className="tabular-nums font-mono text-[13.5px] font-medium text-[#141413]">
+                        {formatUsdc(
+                          inv.effectivePaidAmount > 0n
+                            ? inv.effectivePaidAmount
+                            : inv.expectedAmount,
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-[10.5px] text-[#9A9993]">
+                        {inv.txHashes[0] ? "View receipt" : "Due"}
+                      </p>
+                    </div>
+                    <CaretRight
+                      size={13}
+                      weight="bold"
+                      className="text-[#C4C3BD] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#141413]"
+                    />
+                  </div>
+                </div>
+              ))
+            )}
           </div>
 
-          <div className="border-t border-[#141413]/[0.06] bg-[#FBFBF9] px-5 py-2.5 text-[11px] text-[#8A8983]">
-            Select any invoice row to inspect CAP-84 address anatomy and Stellar Testnet settlement details.
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#141413]/[0.06] bg-[#FBFBF9] px-5 py-2.5 text-[11px] text-[#7A7974]">
+            <span>Click any invoice to view deposit address &amp; settlement receipt.</span>
+            {verificationDeposits.length > 0 && !inspectorMode && (
+              <button
+                type="button"
+                onClick={() => setShowTestDeposits((v) => !v)}
+                className="inline-flex cursor-pointer items-center gap-1 font-medium text-[#52514D] hover:text-[#141413]"
+              >
+                <span>
+                  {showTestDeposits
+                    ? "Hide test deposits"
+                    : `Show ${verificationDeposits.length} CLI test deposits`}
+                </span>
+                <CaretDown
+                  size={11}
+                  weight="bold"
+                  className={cn("transition-transform duration-150", showTestDeposits && "rotate-180")}
+                />
+              </button>
+            )}
           </div>
         </section>
 
-        {/* Right: Unified 3-Mode Treasury Action Dock */}
+        {/* Right 5 cols: Plain-English Move Money Action Dock */}
         <aside className="vire-surface p-5 lg:sticky lg:top-6 lg:col-span-5">
           <SegmentedControl
-            ariaLabel="Treasury action"
+            ariaLabel="Business actions"
             options={DOCK_TABS}
             value={dock}
             onChange={setDock}
             className="w-full"
           />
 
+          {/* Tab 1: Pay Team Privately */}
           {dock === "pay" && (
             <form onSubmit={handlePayroll} className="vire-enter mt-5 space-y-4">
               <div>
                 <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
-                  Execute confidential payout
+                  Pay a team member privately
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[#7A7974]">
-                  Proves balance sufficiency client-side with Noir UltraHonk (~3s). Amount stays
-                  encrypted on-chain and readable only to recipient and auditor.
+                  {inspectorMode
+                    ? "Generates a Noir UltraHonk proof in browser WASM (~3s). Amount is encrypted on-chain and visible only to recipient and auditor."
+                    : "Sends instant stablecoin pay while keeping exact salary hidden on the public blockchain. Takes ~3 seconds."}
                 </p>
               </div>
 
               <div>
-                <FieldLabel>Allowlisted recipient</FieldLabel>
+                <FieldLabel>Team member or contractor</FieldLabel>
                 <Select value={empIdx} onChange={(e) => setEmpIdx(Number(e.target.value))}>
                   {snapshot.employees.map((emp, i) => (
                     <option key={emp.publicKey} value={i}>
@@ -330,7 +385,7 @@ export function CompanyView({
               </div>
 
               <div>
-                <FieldLabel hint={`Pool: ${formatUsdc(snapshot.company.totalConfidential)}`}>
+                <FieldLabel hint={`Available: ${formatUsdc(snapshot.company.totalConfidential)}`}>
                   Payout amount
                 </FieldLabel>
                 <Input
@@ -338,20 +393,20 @@ export function CompanyView({
                   required
                   value={payAmount}
                   onChange={(e) => setPayAmount(e.target.value)}
-                  suffix="vUSDC"
+                  suffix="USD"
                   className="font-mono"
                 />
               </div>
 
               {snapshot.company.totalConfidential <= 0n && (
                 <div className="vire-surface-subtle flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs text-[#52514D]">
-                  <span>Confidential pool is empty.</span>
+                  <span>Your private payroll balance is $0.00.</span>
                   <button
                     type="button"
                     onClick={() => setDock("shield")}
                     className="cursor-pointer font-medium text-[#141413] underline underline-offset-2 hover:text-[#0E6F4E]"
                   >
-                    Shield funds first
+                    Fund payroll first
                   </button>
                 </div>
               )}
@@ -363,26 +418,28 @@ export function CompanyView({
                 className="w-full"
               >
                 <PaperPlaneTilt size={14} weight="bold" />
-                Prove & pay privately
+                Pay {snapshot.employees[empIdx]?.name.split(" ")[0]} privately
               </Button>
             </form>
           )}
 
+          {/* Tab 2: Fund Private Payroll */}
           {dock === "shield" && (
             <form onSubmit={handleShield} className="vire-enter mt-5 space-y-4">
               <div>
                 <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
-                  Pool & shield payroll budget
+                  Move operating funds to private payroll
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[#7A7974]">
-                  Moves one lump sum from the public vault into Confidential vUSDC without a proof,
-                  breaking 1:1 invoice-to-salary correlation.
+                  {inspectorMode
+                    ? "Proofless homomorphic deposit from VireTreasuryVault into Confidential vUSDC, pooling multiple invoices before payroll."
+                    : "Transfer a lump-sum payroll budget out of public view so individual salaries can never be traced back to specific client invoices."}
                 </p>
               </div>
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#52514D]">Lump-sum amount</span>
+                  <span className="text-xs font-medium text-[#52514D]">Payroll budget amount</span>
                   <div className="flex items-center gap-1">
                     {[
                       { label: "25%", pct: 0.25 },
@@ -406,13 +463,13 @@ export function CompanyView({
                   required
                   value={shieldAmount}
                   onChange={(e) => setShieldAmount(e.target.value)}
-                  suffix="vUSDC"
+                  suffix="USD"
                   className="font-mono"
                 />
               </div>
 
               <div className="vire-surface-subtle flex items-center justify-between px-3.5 py-2.5 text-xs">
-                <span className="text-[#7A7974]">Available in public vault</span>
+                <span className="text-[#7A7974]">Operating balance available</span>
                 <span className="tabular-nums font-mono font-medium text-[#141413]">
                   {formatUsdc(snapshot.report.vaultStats.liveBalance)}
                 </span>
@@ -425,27 +482,29 @@ export function CompanyView({
                 className="w-full"
               >
                 <ShieldCheck size={15} weight="bold" />
-                Shield pooled budget
+                Fund private payroll
                 <ArrowRight size={13} weight="bold" />
               </Button>
             </form>
           )}
 
+          {/* Tab 3: Create Client Invoice */}
           {dock === "invoice" && (
             <form onSubmit={handleCreate} className="vire-enter mt-5 space-y-4">
               <div>
                 <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
-                  Issue CAP-84 muxed invoice
+                  Create a client invoice
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[#7A7974]">
-                  Derives a unique Protocol 30 <code className="font-mono text-[#141413]">W…</code>{" "}
-                  deposit address on your single vault with zero per-invoice contract deploys.
+                  {inspectorMode
+                    ? "Generates a deterministic Protocol 30 CAP-84 W… deposit address routed into your single VireTreasuryVault."
+                    : "Generates a unique deposit address for this client automatically routed straight into your business balance."}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <FieldLabel>Invoice ID (u64)</FieldLabel>
+                  <FieldLabel>Invoice #</FieldLabel>
                   <Input
                     type="number"
                     min={1}
@@ -462,7 +521,7 @@ export function CompanyView({
                     required
                     value={invAmount}
                     onChange={(e) => setInvAmount(e.target.value)}
-                    suffix="vUSDC"
+                    suffix="USD"
                     className="font-mono"
                   />
                 </div>
@@ -470,7 +529,7 @@ export function CompanyView({
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <FieldLabel>Memo (SHA-256 anchored)</FieldLabel>
+                  <FieldLabel>Description</FieldLabel>
                   <Input
                     type="text"
                     value={invMemo}
@@ -491,7 +550,9 @@ export function CompanyView({
 
               {derivedWPreview && (
                 <div className="vire-surface-subtle flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-                  <span className="text-[#7A7974]">Derived W-address</span>
+                  <span className="text-[#7A7974]">
+                    {inspectorMode ? "CAP-84 W-address" : "Unique deposit address"}
+                  </span>
                   <CopyChip
                     value={derivedWPreview}
                     display={`${derivedWPreview.slice(0, 10)}…${derivedWPreview.slice(-6)}`}
@@ -501,18 +562,18 @@ export function CompanyView({
 
               <Button type="submit" size="lg" disabled={busy} className="w-full">
                 <Plus size={14} weight="bold" />
-                Issue W-address invoice
+                Create client invoice
               </Button>
             </form>
           )}
         </aside>
       </div>
 
-      {/* Stripe / Mercury Slide-Over Invoice Inspector Sheet */}
+      {/* Clean Slide-Over Invoice Receipt & Proof Drawer */}
       <InspectorSheet
         open={Boolean(inspectedInvoice)}
         onOpenChange={(open) => !open && onInspectInvoice(null)}
-        eyebrow="CAP-84 Invoice Inspector"
+        eyebrow="Invoice receipt"
         title={inspectedInvoice ? `Invoice #${inspectedInvoice.id.toString()}` : ""}
         subtitle={inspectedInvoice?.memoLabel}
       >
@@ -520,9 +581,7 @@ export function CompanyView({
           <div className="space-y-6">
             <div className="flex items-end justify-between rounded-[10px] bg-[#F7F6F2] p-4 shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]">
               <div>
-                <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
-                  Effective settled amount
-                </p>
+                <p className="text-xs font-medium text-[#7A7974]">Amount settled</p>
                 <p className="tabular-nums mt-1 font-mono text-[26px] font-medium text-[#141413]">
                   {formatUsdc(
                     inspectedInvoice.effectivePaidAmount > 0n
@@ -542,7 +601,7 @@ export function CompanyView({
                 dot
               >
                 {inspectedInvoice.status === "PAID"
-                  ? "Settled"
+                  ? "Paid"
                   : inspectedInvoice.status === "PARTIAL"
                     ? "Partial"
                     : "Open"}
@@ -550,57 +609,43 @@ export function CompanyView({
             </div>
 
             <div className="space-y-3 text-xs">
-              <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
-                Protocol 30 CAP-84 Routing Anatomy
-              </p>
+              <p className="font-medium text-[#141413]">Unique client deposit address</p>
               <div className="space-y-2.5 rounded-[10px] border border-[#141413]/[0.07] p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#7A7974]">Base vault (C…)</span>
+                  <p className="text-[#7A7974]">Stellar deposit address (CAP-84)</p>
+                  <CopyChip value={inspectedInvoice.muxedAddress} display="Copy" />
+                </div>
+                <div className="rounded-[7px] bg-[#F7F6F2] p-2.5 font-mono text-[11px] leading-relaxed break-all text-[#141413]">
+                  {inspectedInvoice.muxedAddress}
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-[#141413]/[0.06] pt-2.5">
+                  <span className="text-[#7A7974]">Routes into single vault</span>
                   <CopyChip value={snapshot.deployment.contracts.vault} explorerKind="contract" />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#7A7974]">Muxed ID (u64)</span>
-                  <span className="font-mono font-medium text-[#141413]">
-                    #{inspectedInvoice.id.toString()}
-                  </span>
-                </div>
-                <div className="border-t border-[#141413]/[0.06] pt-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[#7A7974]">Full CAP-84 deposit address (W…)</p>
-                    <CopyChip value={inspectedInvoice.muxedAddress} display="Copy" />
-                  </div>
-                  <div className="mt-1.5 rounded-[7px] bg-[#F7F6F2] p-2.5 font-mono text-[11px] leading-relaxed break-all text-[#141413]">
-                    {inspectedInvoice.muxedAddress}
-                  </div>
                 </div>
               </div>
             </div>
 
             <div className="space-y-2.5 text-xs">
-              <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
-                Rail Reconciliation
-              </p>
+              <p className="font-medium text-[#141413]">Settlement details</p>
               <div className="divide-y divide-[#141413]/[0.06] rounded-[10px] border border-[#141413]/[0.07]">
                 <div className="flex items-center justify-between px-4 py-2.5">
-                  <span className="text-[#7A7974]">Settlement rail</span>
+                  <span className="text-[#7A7974]">Payment method</span>
                   <span className="font-medium text-[#141413]">
                     {inspectedInvoice.rail === "RAW_SAC_W"
-                      ? "Raw universal SAC transfer"
+                      ? "Direct wallet transfer (W…)"
                       : inspectedInvoice.rail === "HOSTED_VAULT"
-                        ? "Hosted VireVault.pay_invoice"
+                        ? "Hosted invoice checkout"
                         : inspectedInvoice.rail}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-2.5">
-                  <span className="text-[#7A7974]">Hosted vault recorded</span>
-                  <span className="tabular-nums font-mono text-[#141413]">
-                    {formatUsdc(inspectedInvoice.paidAmount)}
-                  </span>
+                  <span className="text-[#7A7974]">Invoice number</span>
+                  <span className="font-mono text-[#141413]">#{inspectedInvoice.id.toString()}</span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-2.5">
-                  <span className="text-[#7A7974]">Raw SAC event to_muxed_id</span>
+                  <span className="text-[#7A7974]">Total received</span>
                   <span className="tabular-nums font-mono text-[#141413]">
-                    {formatUsdc(inspectedInvoice.rawSacPaidAmount)}
+                    {formatUsdc(inspectedInvoice.effectivePaidAmount)}
                   </span>
                 </div>
               </div>
@@ -608,9 +653,7 @@ export function CompanyView({
 
             {inspectedInvoice.txHashes.length > 0 && (
               <div className="space-y-2.5">
-                <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
-                  Stellar Testnet Transactions
-                </p>
+                <p className="text-xs font-medium text-[#141413]">On-chain proof</p>
                 {inspectedInvoice.txHashes.map((hash) => (
                   <a
                     key={hash}
@@ -623,7 +666,7 @@ export function CompanyView({
                       {hash.slice(0, 12)}…{hash.slice(-10)}
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      Stellar Expert
+                      Inspect on Stellar
                       <ArrowUpRight size={13} weight="bold" />
                     </span>
                   </a>

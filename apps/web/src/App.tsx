@@ -3,6 +3,7 @@ import { Toaster, toast } from "sonner";
 import {
   ArrowsClockwise,
   Buildings,
+  Code,
   Eye,
   Fingerprint,
   LockSimple,
@@ -12,6 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import {
   STELLAR_TESTNET,
+  TESTNET_DEPLOYMENT,
   exportAuditCsv,
   type ConnectedPasskeyWallet,
   type TransferEvent,
@@ -31,6 +33,7 @@ import {
   WorkspaceSkeleton,
   type SegmentOption,
 } from "./components/ui/primitives";
+import { LandingView } from "./components/LandingView";
 import { CommandMenu } from "./components/CommandMenu";
 import { CompanyView } from "./components/CompanyView";
 import { CustomerView } from "./components/CustomerView";
@@ -42,14 +45,35 @@ import { cn } from "./lib/utils";
 type RoleTab = "company" | "customer" | "employee" | "auditor";
 
 const MOBILE_TABS: readonly SegmentOption<RoleTab>[] = [
-  { id: "company", label: "Treasury" },
-  { id: "customer", label: "Customer" },
-  { id: "employee", label: "Employee" },
-  { id: "auditor", label: "Auditor" },
+  { id: "company", label: "Overview" },
+  { id: "customer", label: "Invoices" },
+  { id: "employee", label: "Payroll" },
+  { id: "auditor", label: "Accountant" },
 ];
 
+function readInitialRoute(): { view: "landing" | "workspace"; tab: RoleTab } {
+  if (typeof window === "undefined") return { view: "landing", tab: "company" };
+  const hash = window.location.hash.replace(/^#\/?/, "");
+  if (!hash) return { view: "landing", tab: "company" };
+  if (hash === "invoices" || hash === "customer") return { view: "workspace", tab: "customer" };
+  if (hash === "payroll" || hash === "employee") return { view: "workspace", tab: "employee" };
+  if (hash === "accountant" || hash === "auditor") return { view: "workspace", tab: "auditor" };
+  return { view: "workspace", tab: "company" };
+}
+
+function hashForTab(tab: RoleTab): string {
+  if (tab === "customer") return "#/invoices";
+  if (tab === "employee") return "#/payroll";
+  if (tab === "auditor") return "#/accountant";
+  return "#/overview";
+}
+
 export function App() {
-  const [tab, setTab] = useState<RoleTab>("company");
+  const initial = readInitialRoute();
+  const [surface, setSurface] = useState<"landing" | "workspace">(initial.view);
+  const [tab, setTab] = useState<RoleTab>(initial.tab);
+  const [inspectorMode, setInspectorMode] = useState(false);
+
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -61,6 +85,38 @@ export function App() {
   const [connectedPasskey, setConnectedPasskey] = useState<ConnectedPasskeyWallet | null>(null);
 
   const proverCaps = getBrowserProverCapabilities();
+
+  const navigateWorkspace = useCallback(
+    (nextTab: RoleTab = "company", opts?: { inspector?: boolean }) => {
+      setSurface("workspace");
+      setTab(nextTab);
+      if (opts?.inspector !== undefined) setInspectorMode(opts.inspector);
+      const targetHash = hashForTab(nextTab);
+      if (window.location.hash !== targetHash) {
+        window.history.pushState(null, "", targetHash);
+      }
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    },
+    [],
+  );
+
+  const navigateLanding = useCallback(() => {
+    setSurface("landing");
+    if (window.location.hash) {
+      window.history.pushState(null, "", window.location.pathname);
+    }
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      const next = readInitialRoute();
+      setSurface(next.view);
+      setTab(next.tab);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const refresh = useCallback(
     async (keyOverride?: string, opts?: { silent?: boolean }) => {
@@ -75,7 +131,7 @@ export function App() {
         setSnapshot(next);
       } catch (err) {
         if (!opts?.silent) {
-          toast.error("Failed to sync Stellar Protocol 30 Testnet", {
+          toast.error("Could not refresh Stellar balances", {
             description: String((err as Error)?.message ?? err),
           });
         }
@@ -92,8 +148,9 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Global keyboard shortcuts: Cmd/Ctrl+K (Command Menu) and 1-4 (instant workspace switch)
+  // Global keyboard shortcuts inside workspace: Cmd/Ctrl+K and 1-4
   useEffect(() => {
+    if (surface !== "workspace") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -118,11 +175,11 @@ export function App() {
         "4": "auditor",
       };
       const next = map[e.key];
-      if (next) setTab(next);
+      if (next) navigateWorkspace(next);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [passkeyOpen, commandOpen]);
+  }, [surface, passkeyOpen, commandOpen, navigateWorkspace]);
 
   const runAction = async (
     label: string,
@@ -135,7 +192,7 @@ export function App() {
   ) => {
     setBusy(true);
     const toastId = toast.loading(label, {
-      description: "Preparing Protocol 30 transaction…",
+      description: "Submitting on Stellar Testnet…",
     });
     try {
       const res = await fn((step) => {
@@ -149,7 +206,7 @@ export function App() {
         duration: 6500,
         action: res.txHash
           ? {
-              label: "Explorer",
+              label: "View receipt",
               onClick: () =>
                 window.open(`${STELLAR_TESTNET.explorerBaseUrl}/tx/${res.txHash}`, "_blank", "noopener"),
             }
@@ -172,11 +229,11 @@ export function App() {
     dueDays: number;
     memo: string;
   }) => {
-    await runAction(`Issuing CAP-84 invoice #${p.invoiceId}`, async () => {
+    await runAction(`Creating invoice #${p.invoiceId}`, async () => {
       const res = await vireRuntime.createInvoice(p);
       return {
-        title: `Issued invoice #${p.invoiceId} for $${p.amountUsdc} vUSDC`,
-        detail: `Muxed address ${res.muxedAddress.slice(0, 10)}…${res.muxedAddress.slice(-6)}`,
+        title: `Invoice #${p.invoiceId} created for $${p.amountUsdc}`,
+        detail: `Unique client deposit address ${res.muxedAddress.slice(0, 8)}…${res.muxedAddress.slice(-6)}`,
         txHash: res.hash,
       };
     });
@@ -187,57 +244,50 @@ export function App() {
     amountUsdc: string;
     rail: "raw_sac" | "hosted";
   }) => {
-    await runAction(
-      `Paying invoice #${p.invoiceId.toString()} (${p.rail === "raw_sac" ? "raw W-SAC" : "hosted vault"})`,
-      async () => {
-        const res = await vireRuntime.payInvoice(p);
-        return {
-          title: `Settled $${p.amountUsdc} to W_${p.invoiceId.toString()}`,
-          detail:
-            p.rail === "raw_sac"
-              ? "Direct SAC transfer routed straight into single vault"
-              : "Hosted vault payment verified with expiry & cap guards",
-          txHash: res.hash,
-          meta: res.cpuInsns ? `${(res.cpuInsns / 1e6).toFixed(2)}M CPU` : undefined,
-        };
-      },
-    );
+    await runAction(`Paying invoice #${p.invoiceId.toString()}`, async () => {
+      const res = await vireRuntime.payInvoice(p);
+      return {
+        title: `Paid $${p.amountUsdc} toward invoice #${p.invoiceId.toString()}`,
+        detail:
+          p.rail === "raw_sac"
+            ? "Settled directly into Meridian Labs' business account"
+            : "Settled via hosted invoice checkout",
+        txHash: res.hash,
+      };
+    });
   };
 
   const handleShield = async (p: { amountUsdc: string; invoiceIds: bigint[] }) => {
-    await runAction(`Shielding $${p.amountUsdc} to confidential payroll`, async (onProgress) => {
+    await runAction(`Moving $${p.amountUsdc} to private payroll`, async (onProgress) => {
       const { shieldRes } = await vireRuntime.shieldToPayroll({ ...p, onProgress });
       return {
-        title: `Shielded $${p.amountUsdc} vUSDC to confidential pool`,
-        detail: "Proofless homomorphic deposit merged into payroll balance",
+        title: `Moved $${p.amountUsdc} into Private Payroll`,
+        detail: "Funds are ready for confidential team payouts",
         txHash: shieldRes.hash,
-        meta: shieldRes.cpuInsns ? `${(shieldRes.cpuInsns / 1e6).toFixed(2)}M CPU` : undefined,
       };
     });
   };
 
   const handlePayEmployee = async (p: { employeeIndex: number; amountUsdc: string }) => {
     const targetName = snapshot?.employees[p.employeeIndex]?.name ?? "team member";
-    await runAction(`Proving private payout to ${targetName}`, async (onProgress) => {
+    await runAction(`Sending private payout to ${targetName}`, async (onProgress) => {
       const res = await vireRuntime.sendConfidentialPayout({ ...p, onProgress });
       return {
-        title: `Paid ${targetName} privately ($${p.amountUsdc} hidden on-chain)`,
-        detail: `UltraHonk proved in ${(res.proveMs / 1000).toFixed(2)}s`,
+        title: `Paid ${targetName} privately ($${p.amountUsdc})`,
+        detail: `Verified privately in ${(res.proveMs / 1000).toFixed(1)}s · Amount hidden on public ledger`,
         txHash: res.hash,
-        meta: res.cpuInsns ? `${(res.cpuInsns / 1e6).toFixed(2)}M CPU` : undefined,
       };
     });
   };
 
   const handleWithdrawEmployee = async (p: { employeeIndex: number; amountUsdc: string }) => {
     const targetName = snapshot?.employees[p.employeeIndex]?.name ?? "employee";
-    await runAction(`Unshielding $${p.amountUsdc} for ${targetName}`, async (onProgress) => {
+    await runAction(`Cashing out $${p.amountUsdc} for ${targetName}`, async (onProgress) => {
       const res = await vireRuntime.withdrawEmployeeConfidential({ ...p, onProgress });
       return {
-        title: `Unshielded $${p.amountUsdc} vUSDC to public wallet`,
-        detail: `UltraHonk proved in ${(res.proveMs / 1000).toFixed(2)}s`,
+        title: `Moved $${p.amountUsdc} to ${targetName}'s public wallet`,
+        detail: "Remaining private balance stays hidden",
         txHash: res.hash,
-        meta: res.cpuInsns ? `${(res.cpuInsns / 1e6).toFixed(2)}M CPU` : undefined,
       };
     });
   };
@@ -247,24 +297,23 @@ export function App() {
     event: TransferEvent;
   }): Promise<ProofOfIncomeArtifact> => {
     setBusy(true);
-    const toastId = toast.loading("Generating ZK Proof of Income", {
-      description: "Running Noir disclose_recipient UltraHonk in browser WASM…",
+    const toastId = toast.loading("Creating Income Verification", {
+      description: "Generating cryptographic proof in your browser…",
     });
     try {
       const out = await vireRuntime.generateProofOfIncome({
         ...p,
         onProgress: (step) =>
-          toast.loading("Generating ZK Proof of Income", { id: toastId, description: step }),
+          toast.loading("Creating Income Verification", { id: toastId, description: step }),
       });
-      const bytes = Math.floor(out.bundle.proof.replace(/^0x/, "").length / 2);
-      toast.success(`ZK Proof of Income ready for ${out.employeeName}`, {
+      toast.success(`Income Verification ready for ${out.employeeName}`, {
         id: toastId,
-        description: `Proved in ${(out.proveMs / 1000).toFixed(2)}s · ${bytes.toLocaleString()} bytes`,
+        description: `Generated in ${(out.proveMs / 1000).toFixed(1)}s · Click Verify to confirm as a bank or landlord`,
         duration: 5000,
       });
       return out;
     } catch (err) {
-      toast.error("Proof of Income generation failed", {
+      toast.error("Could not generate Income Verification", {
         id: toastId,
         description: String((err as Error)?.message ?? err),
       });
@@ -281,13 +330,56 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `vire-reconciliation-ledger-${snapshot.latestLedger}.csv`;
+    a.download = `vire-accounting-ledger-${snapshot.latestLedger}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("Exported reconciled ledger CSV");
+    toast.success("Downloaded reconciled accounting CSV");
   };
 
   const auditorUnlocked = Boolean(snapshot?.report.totals.auditorUnlocked);
+
+  // Landing Page View (`/`)
+  if (surface === "landing") {
+    return (
+      <>
+        <Toaster
+          position="bottom-right"
+          closeButton
+          toastOptions={{
+            style: {
+              fontFamily: "var(--font-sans)",
+              background: "#FFFFFF",
+              color: "#141413",
+              border: "1px solid rgba(20, 20, 19, 0.09)",
+              borderRadius: "10px",
+            },
+          }}
+        />
+        <LandingView
+          snapshot={snapshot}
+          loading={loading}
+          auditorUnlocked={auditorUnlocked}
+          onToggleAuditorPreview={async (unlock) => {
+            if (unlock) {
+              const key =
+                snapshot?.deployment.sandbox.auditor.viewKeyHex ??
+                TESTNET_DEPLOYMENT.sandbox.auditor.viewKeyHex;
+              setAuditorKey(key);
+              await refresh(key);
+            } else {
+              setAuditorKey("");
+              await refresh("");
+            }
+          }}
+          onLaunchWorkspace={navigateWorkspace}
+        />
+      </>
+    );
+  }
+
+  const businessInvoiceCount = snapshot
+    ? snapshot.invoices.filter((i) => i.id < 100000n).length
+    : 0;
 
   const navItems: Array<{
     id: RoleTab;
@@ -298,22 +390,22 @@ export function App() {
   }> = [
     {
       id: "company",
-      label: "Treasury",
+      label: "Overview",
       shortcut: "1",
       icon: <Buildings size={15} weight={tab === "company" ? "fill" : "regular"} />,
-      meta: snapshot ? (
-        <span className="font-mono text-[10.5px] text-[#7A7974]">{snapshot.invoices.length}</span>
+      meta: businessInvoiceCount > 0 ? (
+        <span className="font-mono text-[10.5px] text-[#7A7974]">{businessInvoiceCount}</span>
       ) : null,
     },
     {
       id: "customer",
-      label: "Customer Checkout",
+      label: "Invoices",
       shortcut: "2",
       icon: <Receipt size={15} weight={tab === "customer" ? "fill" : "regular"} />,
     },
     {
       id: "employee",
-      label: "Employee Portal",
+      label: "Payroll & Team",
       shortcut: "3",
       icon: <UserCircle size={15} weight={tab === "employee" ? "fill" : "regular"} />,
       meta: snapshot ? (
@@ -322,7 +414,7 @@ export function App() {
     },
     {
       id: "auditor",
-      label: "Auditor X-Ray",
+      label: "Accountant",
       shortcut: "4",
       icon: <Eye size={15} weight={tab === "auditor" ? "fill" : "regular"} />,
       meta: (
@@ -366,21 +458,22 @@ export function App() {
       {/* Mobile Top Bar (< lg) */}
       <header className="sticky top-0 z-30 border-b border-[#141413]/[0.07] bg-[#F1F0EB]/90 px-4 py-2.5 backdrop-blur-md lg:hidden">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={navigateLanding}
+            className="flex cursor-pointer items-center gap-2 text-left"
+          >
             <VireMark />
             <span className="text-[15px] font-semibold tracking-[-0.025em]">Vire</span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7A7974]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#0E6F4E]" />
-              Protocol 30
-            </span>
-          </div>
+            <span className="text-xs text-[#7A7974]">Meridian Labs</span>
+          </button>
           <div className="flex items-center gap-1.5">
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setCommandOpen(true)}
-              aria-label="Open command menu"
+              aria-label="Open quick search"
               className="px-2"
             >
               <MagnifyingGlass size={15} weight="bold" />
@@ -398,23 +491,28 @@ export function App() {
         </div>
         <div className="mt-2.5">
           <SegmentedControl
-            ariaLabel="Workspace perspective"
+            ariaLabel="Workspace sections"
             options={MOBILE_TABS}
             value={tab}
-            onChange={setTab}
+            onChange={(next) => navigateWorkspace(next)}
             className="w-full"
           />
         </div>
       </header>
 
-      {/* Desktop Inset Workspace Frame (Linear × Mercury × shadcn inset shell) */}
-      <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col lg:flex-row lg:p-2.5 lg:gap-2.5">
-        {/* Left Architectural Workspace Rail (sticky full-height like Linear / Mercury) */}
+      {/* Desktop Inset Workspace Frame */}
+      <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col lg:flex-row lg:gap-2.5 lg:p-2.5">
+        {/* Left Sticky Workspace Rail */}
         <aside className="hidden w-[236px] shrink-0 flex-col justify-between px-2 py-2.5 lg:sticky lg:top-2.5 lg:flex lg:h-[calc(100dvh-20px)]">
           <div className="space-y-5">
-            {/* Brand + Entity Switcher Header */}
+            {/* Brand + Return to Landing */}
             <div className="flex items-center justify-between px-2">
-              <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={navigateLanding}
+                title="Back to Vire product overview"
+                className="flex cursor-pointer items-center gap-2.5 text-left transition-opacity hover:opacity-80"
+              >
                 <VireMark />
                 <div className="leading-tight">
                   <p className="text-[14.5px] font-semibold tracking-[-0.025em] text-[#141413]">
@@ -422,17 +520,17 @@ export function App() {
                   </p>
                   <p className="text-[11px] text-[#7A7974]">Meridian Labs</p>
                 </div>
-              </div>
+              </button>
               <span
-                title="Live Stellar Protocol 30 Testnet"
-                className="inline-flex items-center gap-1 rounded-[6px] bg-white/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#52514D] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]"
+                title="Live on Stellar Testnet"
+                className="inline-flex items-center gap-1 rounded-[6px] bg-white/70 px-1.5 py-0.5 text-[10px] font-medium text-[#52514D] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[#0E6F4E]" />
-                P30
+                Live
               </span>
             </div>
 
-            {/* Global ⌘K Command Trigger */}
+            {/* Global ⌘K Quick Search */}
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
@@ -440,14 +538,14 @@ export function App() {
             >
               <span className="inline-flex items-center gap-2">
                 <MagnifyingGlass size={13} weight="bold" />
-                <span>Jump or search…</span>
+                <span>Search…</span>
               </span>
               <kbd className="rounded bg-[#F1F0EB] px-1.5 py-0.5 font-mono text-[10px] text-[#52514D]">
                 ⌘K
               </kbd>
             </button>
 
-            {/* Primary Perspective Navigation */}
+            {/* Primary Plain-English Navigation */}
             <nav aria-label="Workspace navigation" className="space-y-1">
               <p className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[#8A8983]">
                 Workspace
@@ -458,7 +556,7 @@ export function App() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setTab(item.id)}
+                    onClick={() => navigateWorkspace(item.id)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "vire-press group flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-2 text-[13px] font-medium",
@@ -468,7 +566,11 @@ export function App() {
                     )}
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className={active ? "text-[#141413]" : "text-[#7A7974] group-hover:text-[#141413]"}>
+                      <span
+                        className={
+                          active ? "text-[#141413]" : "text-[#7A7974] group-hover:text-[#141413]"
+                        }
+                      >
                         {item.icon}
                       </span>
                       <span>{item.label}</span>
@@ -493,58 +595,89 @@ export function App() {
               })}
             </nav>
 
-            {/* Integrated Trust Architecture & Protocol 30 Telemetry */}
+            {/* Technical Judge Switch: Protocol 30 / Proof Inspector */}
             <div className="space-y-2 border-t border-[#141413]/[0.07] pt-4">
-              <p className="px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[#8A8983]">
-                Protocol 30 Infra
-              </p>
-              <div className="space-y-2 rounded-[10px] bg-white/55 p-3 text-[11px] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]">
-                {snapshot ? (
-                  <>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#7A7974]">Vault</span>
-                      <CopyChip
-                        value={snapshot.deployment.contracts.vault}
-                        display={`${snapshot.deployment.contracts.vault.slice(0, 5)}…${snapshot.deployment.contracts.vault.slice(-4)}`}
-                        explorerKind="contract"
-                      />
+              <button
+                type="button"
+                role="switch"
+                aria-checked={inspectorMode}
+                onClick={() => setInspectorMode((v) => !v)}
+                className="vire-press flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-2 text-left text-xs font-medium text-[#52514D] hover:bg-[#141413]/[0.045] hover:text-[#141413]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Code size={14} weight="bold" className={inspectorMode ? "text-[#0E6F4E]" : "text-[#7A7974]"} />
+                  <span>Protocol 30 Inspector</span>
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors duration-150",
+                    inspectorMode ? "bg-[#0E6F4E]" : "bg-[#D4D3CE]",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-3 w-3 rounded-full bg-white shadow-sm transition-transform duration-150 ease-out",
+                      inspectorMode ? "translate-x-3" : "translate-x-0",
+                    )}
+                  />
+                </span>
+              </button>
+
+              {inspectorMode && (
+                <div className="vire-enter space-y-2 rounded-[10px] bg-white/70 p-3 text-[11px] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.07)]">
+                  {snapshot ? (
+                    <>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#7A7974]">Vault</span>
+                        <CopyChip
+                          value={snapshot.deployment.contracts.vault}
+                          display={`${snapshot.deployment.contracts.vault.slice(0, 5)}…${snapshot.deployment.contracts.vault.slice(-4)}`}
+                          explorerKind="contract"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#7A7974]">Token</span>
+                        <CopyChip
+                          value={snapshot.deployment.contracts.confidentialToken}
+                          display={`${snapshot.deployment.contracts.confidentialToken.slice(0, 5)}…${snapshot.deployment.contracts.confidentialToken.slice(-4)}`}
+                          explorerKind="contract"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-[#141413]/[0.06] pt-2 font-mono text-[10.5px]">
+                        <span className="text-[#7A7974]">Ledger</span>
+                        <span className="tabular-nums text-[#141413]">#{snapshot.latestLedger}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
+                        <span className="text-[#7A7974]">Prover</span>
+                        <span
+                          className={
+                            proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : "text-[#7A7974]"
+                          }
+                        >
+                          {proverCaps.crossOriginIsolated
+                            ? `WASM · ${proverCaps.threads}T`
+                            : "WASM · 1T"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
+                        <span className="text-[#7A7974]">Relay</span>
+                        <span className="text-[#52514D]">
+                          {snapshot.submissionMode === "relayer" ? "OZ Channels" : "Direct RPC"}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="vire-skeleton h-3 w-full rounded" />
+                      <div className="vire-skeleton h-3 w-4/5 rounded" />
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#7A7974]">Token</span>
-                      <CopyChip
-                        value={snapshot.deployment.contracts.confidentialToken}
-                        display={`${snapshot.deployment.contracts.confidentialToken.slice(0, 5)}…${snapshot.deployment.contracts.confidentialToken.slice(-4)}`}
-                        explorerKind="contract"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 border-t border-[#141413]/[0.06] pt-2 font-mono text-[10.5px]">
-                      <span className="text-[#7A7974]">Ledger</span>
-                      <span className="tabular-nums text-[#141413]">#{snapshot.latestLedger}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
-                      <span className="text-[#7A7974]">Prover</span>
-                      <span className={proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : "text-[#7A7974]"}>
-                        {proverCaps.crossOriginIsolated ? `WASM · ${proverCaps.threads}T` : "WASM · 1T"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
-                      <span className="text-[#7A7974]">Relay</span>
-                      <span className="text-[#52514D]">
-                        {snapshot.submissionMode === "relayer" ? "OZ Channels" : "Direct RPC"}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="vire-skeleton h-3 w-full rounded" />
-                    <div className="vire-skeleton h-3 w-4/5 rounded" />
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Bottom Rail Controls: Passkey Smart Account + Sync */}
+          {/* Bottom Rail Controls */}
           <div className="space-y-2 pt-4">
             <button
               type="button"
@@ -557,7 +690,7 @@ export function App() {
                   weight="bold"
                   className={connectedPasskey ? "text-[#34D399]" : "text-[#F8F8F6]"}
                 />
-                <span>{connectedPasskey ? "Passkey active" : "Passkey wallet"}</span>
+                <span>{connectedPasskey ? "Passkey signed in" : "Passkey sign-in"}</span>
               </span>
               <LockSimple size={12} weight="bold" className="text-[#8A8983]" />
             </button>
@@ -573,7 +706,7 @@ export function App() {
                 weight="bold"
                 className={syncing || loading ? "vire-spin-fast text-[#141413]" : undefined}
               />
-              <span>{syncing ? "Syncing events…" : "Re-sync Testnet RPC"}</span>
+              <span>{syncing ? "Refreshing…" : "Refresh balances"}</span>
             </button>
           </div>
         </aside>
@@ -592,21 +725,28 @@ export function App() {
                   <CompanyView
                     snapshot={snapshot}
                     busy={busy}
+                    inspectorMode={inspectorMode}
                     inspectedInvoice={inspectedInvoice}
                     onInspectInvoice={setInspectedInvoice}
-                    onOpenAuditor={() => setTab("auditor")}
+                    onOpenAuditor={() => navigateWorkspace("auditor")}
                     onCreateInvoice={handleCreateInvoice}
                     onShield={handleShield}
                     onPayEmployee={handlePayEmployee}
                   />
                 )}
                 {tab === "customer" && (
-                  <CustomerView snapshot={snapshot} busy={busy} onPayInvoice={handlePayInvoice} />
+                  <CustomerView
+                    snapshot={snapshot}
+                    busy={busy}
+                    inspectorMode={inspectorMode}
+                    onPayInvoice={handlePayInvoice}
+                  />
                 )}
                 {tab === "employee" && (
                   <EmployeeView
                     snapshot={snapshot}
                     busy={busy}
+                    inspectorMode={inspectorMode}
                     onWithdraw={handleWithdrawEmployee}
                     onGenerateProofOfIncome={handleGenerateProofOfIncome}
                     onVerifyProofOfIncome={(artifact) => vireRuntime.verifyProofOfIncome(artifact)}
@@ -615,6 +755,7 @@ export function App() {
                 {tab === "auditor" && (
                   <AuditorView
                     snapshot={snapshot}
+                    inspectorMode={inspectorMode}
                     auditorKeyInput={auditorKey}
                     onApplyAuditorKey={async (hex) => {
                       setAuditorKey(hex);
@@ -633,15 +774,25 @@ export function App() {
           {/* Quiet Inset Canvas Footer */}
           <footer className="border-t border-[#141413]/[0.06] px-5 py-4 text-[11px] text-[#8A8983] sm:px-8 lg:px-10">
             <div className="mx-auto flex max-w-[1060px] flex-wrap items-center justify-between gap-3">
-              <span>
-                Vire · Confidential Business Treasury & CAP-84 Muxed Invoicing on Stellar Protocol 30
-              </span>
-              <span className="font-mono">
-                Zero backend DB · Client-side Noir UltraHonk · WASM Isolation:{" "}
-                <span className={proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : undefined}>
-                  {proverCaps.crossOriginIsolated ? `ON (${proverCaps.threads} threads)` : "OFF"}
+              <span>Vire · Private Payroll &amp; Business Invoicing · Built on Stellar</span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setInspectorMode((v) => !v)}
+                  className="cursor-pointer font-medium text-[#52514D] hover:text-[#141413]"
+                >
+                  {inspectorMode ? "Hide Protocol 30 Inspector" : "Inspect Protocol 30 Proofs"}
+                </button>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono">
+                  Testnet ·{" "}
+                  <span className={proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : undefined}>
+                    {proverCaps.crossOriginIsolated
+                      ? `Browser ZK Ready (${proverCaps.threads}T)`
+                      : "Browser ZK Ready"}
+                  </span>
                 </span>
-              </span>
+              </div>
             </div>
           </footer>
         </main>
@@ -653,9 +804,11 @@ export function App() {
         onOpenChange={setCommandOpen}
         snapshot={snapshot}
         auditorUnlocked={auditorUnlocked}
-        onNavigate={(next) => setTab(next)}
+        inspectorMode={inspectorMode}
+        onNavigate={(next) => navigateWorkspace(next)}
+        onGoLanding={navigateLanding}
         onToggleAuditor={() => {
-          setTab("auditor");
+          navigateWorkspace("auditor");
           if (auditorUnlocked) {
             setAuditorKey("");
             void refresh("");
@@ -665,11 +818,12 @@ export function App() {
             void refresh(k);
           }
         }}
+        onToggleInspector={() => setInspectorMode((v) => !v)}
         onOpenPasskey={() => setPasskeyOpen(true)}
         onExportCsv={handleExportCsv}
         onSync={() => void refresh()}
         onInspectInvoice={(inv) => {
-          setTab("company");
+          navigateWorkspace("company");
           setInspectedInvoice(inv);
         }}
       />
@@ -681,13 +835,13 @@ export function App() {
         connectedWallet={connectedPasskey}
         onConnected={(w) => {
           setConnectedPasskey(w);
-          toast.success("Passkey Smart Account connected", {
-            description: `Contract ${w.contractId.slice(0, 8)}…${w.contractId.slice(-6)}`,
+          toast.success("Passkey account connected", {
+            description: `Account ${w.contractId.slice(0, 8)}…${w.contractId.slice(-6)}`,
           });
         }}
         onDisconnect={() => {
           setConnectedPasskey(null);
-          toast("Switched back to guided Testnet sandbox");
+          toast("Returned to interactive sandbox");
         }}
       />
     </div>

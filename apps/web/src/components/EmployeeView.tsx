@@ -24,12 +24,14 @@ import { cn } from "../lib/utils";
 export function EmployeeView({
   snapshot,
   busy,
+  inspectorMode,
   onWithdraw,
   onGenerateProofOfIncome,
   onVerifyProofOfIncome,
 }: {
   snapshot: WorkspaceSnapshot;
   busy: boolean;
+  inspectorMode: boolean;
   onWithdraw: (p: { employeeIndex: number; amountUsdc: string }) => Promise<void>;
   onGenerateProofOfIncome: (p: {
     employeeIndex: number;
@@ -105,19 +107,21 @@ export function EmployeeView({
 
   return (
     <div className="vire-stagger space-y-7">
-      {/* Header + Emil clip-path Employee Switcher */}
+      {/* Header + Employee Switcher */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/[0.07] pb-6">
         <div className="max-w-[56ch]">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
-            {emp.name} · {emp.role}
+          <p className="text-xs font-medium text-[#7A7974]">
+            Employee Portal · {emp.name} ({emp.role})
           </p>
-          <h1 className="font-editorial mt-2 text-[34px] font-normal text-[#141413] sm:text-[42px]">
-            Private pay, verifiable on demand.
+          <h1 className="font-editorial mt-1.5 text-[32px] font-normal text-[#141413] sm:text-[38px]">
+            Your salary stays private.
+            <br />
+            Prove it whenever you need.
           </h1>
         </div>
 
         <SegmentedControl
-          ariaLabel="Select employee account"
+          ariaLabel="Switch team member"
           options={employeeOptions}
           value={String(selectedIdx)}
           onChange={(id) => {
@@ -128,23 +132,25 @@ export function EmployeeView({
         />
       </div>
 
-      {/* Unified Balance & Unshield Strip */}
+      {/* Unified Balance & Cash-Out Strip */}
       <section className="vire-surface grid grid-cols-1 divide-y divide-[#141413]/[0.07] md:grid-cols-3 md:divide-x md:divide-y-0">
         <div className="p-5">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-[#7A7974]">Private confidential balance</p>
+            <p className="text-xs font-medium text-[#7A7974]">Private balance</p>
             <LockSimple size={13} weight="bold" className="text-[#0E6F4E]" />
           </div>
           <p className="tabular-nums mt-2 font-mono text-[26px] font-medium tracking-[-0.03em] text-[#141413]">
             {formatUsdc(emp.totalConfidential)}
           </p>
           <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
-            Reconstructed client-side from Testnet events
+            {inspectorMode
+              ? "Reconstructed client-side from Stellar Testnet events"
+              : "Hidden from coworkers and public explorers"}
           </p>
         </div>
 
         <div className="p-5">
-          <p className="text-xs font-medium text-[#7A7974]">Public vUSDC wallet</p>
+          <p className="text-xs font-medium text-[#7A7974]">Public wallet balance</p>
           <p className="tabular-nums mt-2 font-mono text-[26px] font-medium tracking-[-0.03em] text-[#141413]">
             {formatUsdc(emp.publicUsdcBalance)}
           </p>
@@ -161,7 +167,7 @@ export function EmployeeView({
           className="bg-[#FBFBF9] p-5"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#141413]">Unshield to public wallet</span>
+            <span className="text-xs font-medium text-[#141413]">Cash out to public wallet</span>
             <button
               type="button"
               disabled={emp.totalConfidential <= 0n}
@@ -179,7 +185,7 @@ export function EmployeeView({
               required
               value={withdrawAmount}
               onChange={(e) => setWithdrawAmount(e.target.value)}
-              suffix="vUSDC"
+              suffix="USD"
               className="font-mono"
             />
             <Button type="submit" size="md" disabled={busy || emp.totalConfidential <= 0n}>
@@ -187,40 +193,39 @@ export function EmployeeView({
             </Button>
           </div>
           <p className="mt-2 text-[11px] text-[#7A7974]">
-            Auto-merges incoming pay and proves withdrawal in WASM.
+            {inspectorMode
+              ? "Auto-merges incoming funds and proves UltraHonk withdrawal in WASM."
+              : "Withdraw any amount anytime while keeping the rest private."}
           </p>
         </form>
       </section>
 
-      {/* Bespoke Obsidian Swiss-Print ZK Proof of Income Bearer Certificate */}
+      {/* Bespoke Obsidian Income Verification Certificate */}
       {artifact && (
         <section className="vire-certificate vire-enter overflow-hidden rounded-[14px] text-[#F8F8F6]">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 px-6 py-5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Tag tone="dark" dot>
-                  Stellar Protocol 30 · Selective Disclosure Attestation
+                  Income Verification Certificate
                 </Tag>
-                <span className="font-mono text-[11px] text-[#9A9993]">
-                  disclose_recipient · ZK UltraHonk
-                </span>
+                {inspectorMode && (
+                  <span className="font-mono text-[11px] text-[#9A9993]">
+                    disclose_recipient · ZK UltraHonk
+                  </span>
+                )}
               </div>
               <h3 className="font-editorial mt-2.5 text-[28px] font-normal text-white">
                 {verification
                   ? `Verified Income — ${formatUsdc(verification.amount)}`
-                  : `Proof of Income — ${artifact.employeeName}`}
+                  : `Income Proof — ${artifact.employeeName}`}
               </h3>
               <p className="mt-1 text-xs text-[#A8A7A1]">
-                Proved client-side in{" "}
+                Generated in{" "}
                 <span className="font-mono text-white">
                   {(artifact.proveMs / 1000).toFixed(2)}s
                 </span>{" "}
-                ·{" "}
-                <span className="font-mono">
-                  {Math.floor(artifact.bundle.proof.replace(/^0x/, "").length / 2).toLocaleString()}{" "}
-                  bytes
-                </span>{" "}
-                · Pinned to <CopyChip value={artifact.txHash} explorerKind="tx" dark />
+                · Pinned to live Stellar payment <CopyChip value={artifact.txHash} explorerKind="tx" dark />
               </p>
             </div>
 
@@ -229,12 +234,12 @@ export function EmployeeView({
                 {copiedBundle ? (
                   <>
                     <Check size={13} weight="bold" className="text-[#34D399]" />
-                    Copied JSON
+                    Copied proof
                   </>
                 ) : (
                   <>
                     <Copy size={13} weight="regular" />
-                    Copy bundle
+                    Copy proof JSON
                   </>
                 )}
               </Button>
@@ -246,7 +251,7 @@ export function EmployeeView({
                 onClick={handleVerify}
               >
                 <ShieldCheck size={14} weight="bold" />
-                {verifying ? "Verifying against Stellar RPC…" : "Verify as Landlord / Bank"}
+                {verifying ? "Verifying on Stellar…" : "Verify as Bank or Landlord"}
               </Button>
             </div>
           </div>
@@ -261,9 +266,9 @@ export function EmployeeView({
                       <p className="text-xs font-medium text-[#34D399]">
                         Verified Salary Payment
                       </p>
-                      <p className="font-mono text-[11px] text-[#A8A7A1]">
-                        Verified in {verification.verifyMs} ms against live Protocol 30 ledger #
-                        {verification.ledger}
+                      <p className="text-[11px] text-[#A8A7A1]">
+                        Confirmed directly against Stellar Testnet (Ledger #{verification.ledger}) in{" "}
+                        {verification.verifyMs} ms
                       </p>
                     </div>
                   </div>
@@ -285,14 +290,12 @@ export function EmployeeView({
                 </ul>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-[#A8A7A1]">
-                <p className="max-w-[60ch] leading-relaxed">
-                  Click <strong className="text-white">Verify as Landlord / Bank</strong> to fetch
-                  the on-chain transfer event directly from Stellar Testnet RPC, read{" "}
-                  {artifact.employeeName}&apos;s on-chain viewing key, validate the pinned VK, and
-                  cryptographically verify the UltraHonk proof in WASM.
-                </p>
-              </div>
+              <p className="max-w-[62ch] text-xs leading-relaxed text-[#A8A7A1]">
+                Hand this proof to any landlord, mortgage lender, or visa officer. Click{" "}
+                <strong className="text-white">Verify as Bank or Landlord</strong> to test
+                third-party verification directly against Stellar—proving this exact paycheck
+                without revealing your total savings or anyone else&apos;s salary.
+              </p>
             )}
 
             <div className="mt-4 border-t border-white/10 pt-3">
@@ -301,7 +304,9 @@ export function EmployeeView({
                 onClick={() => setShowRawBundle((v) => !v)}
                 className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-[#A8A7A1] transition-colors hover:text-white"
               >
-                <span>{showRawBundle ? "Hide portable proof JSON" : "Inspect portable proof JSON"}</span>
+                <span>
+                  {showRawBundle ? "Hide cryptographic proof JSON" : "Inspect cryptographic proof JSON"}
+                </span>
                 <CaretDown
                   size={12}
                   weight="bold"
@@ -333,22 +338,22 @@ export function EmployeeView({
         </section>
       )}
 
-      {/* Confidential Payout History + 1-Click Proof of Income */}
+      {/* Private Paychecks List */}
       <section className="vire-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/[0.07] px-6 py-4">
           <div>
             <div className="flex items-baseline gap-2">
               <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
-                Confidential payouts received
+                Private paychecks received
               </h2>
               <span className="font-mono text-xs text-[#7A7974]">{myPayouts.length}</span>
             </div>
             <p className="mt-0.5 text-xs text-[#7A7974]">
-              Generate a portable ZK Proof of Income for a bank or landlord without exposing
-              coworkers or total balance.
+              Need to prove your income to a landlord or bank? Generate a verified Income Letter for
+              any paycheck below.
             </p>
           </div>
-          <Tag tone="neutral">disclose_recipient · ZK</Tag>
+          {inspectorMode && <Tag tone="neutral">disclose_recipient · ZK</Tag>}
         </div>
 
         <div className="divide-y divide-[#141413]/[0.06]">
@@ -359,13 +364,20 @@ export function EmployeeView({
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <Tag tone="crimson">Hidden on-chain</Tag>
-                  <span className="font-mono text-xs text-[#52514D]">Ledger #{entry.ledger}</span>
+                  <Tag tone="crimson">Hidden publicly</Tag>
+                  <span className="text-xs font-medium text-[#141413]">
+                    Payroll payment from Meridian Labs
+                  </span>
+                  <span className="font-mono text-[11px] text-[#7A7974]">
+                    Ledger #{entry.ledger}
+                  </span>
                   <CopyChip value={entry.txHash} explorerKind="tx" />
                 </div>
-                <p className="mt-1.5 font-mono text-[11px] text-[#7A7974]">
-                  v_tilde {entry.publicView.encryptedAmountHex.slice(0, 28)}…
-                </p>
+                {inspectorMode && (
+                  <p className="mt-1.5 font-mono text-[11px] text-[#7A7974]">
+                    v_tilde {entry.publicView.encryptedAmountHex.slice(0, 28)}…
+                  </p>
+                )}
               </div>
               <Button
                 type="button"
@@ -375,7 +387,7 @@ export function EmployeeView({
                 onClick={() => handleGenerate(entry.rawEvent as TransferEvent)}
               >
                 <Certificate size={14} weight="bold" />
-                Generate Proof of Income (ZK)
+                Verify my income
               </Button>
             </div>
           ))}

@@ -3,9 +3,11 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   ArrowsClockwise,
   Buildings,
+  Code,
   DownloadSimple,
   Eye,
   Fingerprint,
+  House,
   MagnifyingGlass,
   Receipt,
   UserCircle,
@@ -16,7 +18,7 @@ import { cn } from "../lib/utils";
 
 export interface CommandItem {
   id: string;
-  group: "Workspaces" | "Quick actions" | "Invoices";
+  group: "Navigation" | "Quick actions" | "Client invoices";
   label: string;
   hint?: string;
   shortcut?: string;
@@ -29,8 +31,11 @@ export function CommandMenu({
   onOpenChange,
   snapshot,
   auditorUnlocked,
+  inspectorMode,
   onNavigate,
+  onGoLanding,
   onToggleAuditor,
+  onToggleInspector,
   onOpenPasskey,
   onExportCsv,
   onSync,
@@ -40,8 +45,11 @@ export function CommandMenu({
   onOpenChange: (open: boolean) => void;
   snapshot: WorkspaceSnapshot | null;
   auditorUnlocked: boolean;
+  inspectorMode: boolean;
   onNavigate: (tab: "company" | "customer" | "employee" | "auditor") => void;
+  onGoLanding: () => void;
   onToggleAuditor: () => void;
+  onToggleInspector: () => void;
   onOpenPasskey: () => void;
   onExportCsv: () => void;
   onSync: () => void;
@@ -61,69 +69,87 @@ export function CommandMenu({
     const base: CommandItem[] = [
       {
         id: "nav-company",
-        group: "Workspaces",
-        label: "Treasury overview",
-        hint: "Vault, shield pool & payroll dock",
+        group: "Navigation",
+        label: "Overview",
+        hint: "Business balances, invoices & payroll",
         shortcut: "1",
         icon: <Buildings size={15} weight="regular" />,
         onSelect: () => onNavigate("company"),
       },
       {
         id: "nav-customer",
-        group: "Workspaces",
-        label: "Customer checkout",
-        hint: "CAP-84 W-address derivation & raw SAC",
+        group: "Navigation",
+        label: "Invoices (Client Checkout)",
+        hint: "Pay client invoices & deposit addresses",
         shortcut: "2",
         icon: <Receipt size={15} weight="regular" />,
         onSelect: () => onNavigate("customer"),
       },
       {
         id: "nav-employee",
-        group: "Workspaces",
-        label: "Employee portal",
-        hint: "Private pay & ZK Proof of Income",
+        group: "Navigation",
+        label: "Payroll & Team (Employee)",
+        hint: "Private paystubs & income verification",
         shortcut: "3",
         icon: <UserCircle size={15} weight="regular" />,
         onSelect: () => onNavigate("employee"),
       },
       {
         id: "nav-auditor",
-        group: "Workspaces",
-        label: "Auditor X-Ray ledger",
-        hint: auditorUnlocked ? "Decryption active" : "Public chain ciphertexts",
+        group: "Navigation",
+        label: "Accountant (Public vs. Private)",
+        hint: auditorUnlocked ? "View-only access active" : "Public blockchain view",
         shortcut: "4",
         icon: <Eye size={15} weight="regular" />,
         onSelect: () => onNavigate("auditor"),
       },
       {
+        id: "nav-home",
+        group: "Navigation",
+        label: "Product Overview (Home)",
+        hint: "Return to interactive intro",
+        icon: <House size={15} weight="regular" />,
+        onSelect: onGoLanding,
+      },
+      {
         id: "act-xray",
         group: "Quick actions",
-        label: auditorUnlocked ? "Lock Auditor View (return to Public X-Ray)" : "Unlock Auditor View Key (read-only)",
-        hint: "Grumpkin client-side decryption",
+        label: auditorUnlocked
+          ? "Switch to Public Blockchain View"
+          : "Unlock Accountant View (Read-only)",
+        hint: "Compare public vs. private books",
         icon: <Eye size={15} weight="bold" />,
         onSelect: onToggleAuditor,
       },
       {
+        id: "act-inspector",
+        group: "Quick actions",
+        label: inspectorMode ? "Hide Protocol 30 Inspector" : "Show Protocol 30 Inspector",
+        hint: "Contracts, CAP-84 & ZK proof telemetry",
+        icon: <Code size={15} weight="regular" />,
+        onSelect: onToggleInspector,
+      },
+      {
         id: "act-csv",
         group: "Quick actions",
-        label: "Export reconciled audit CSV",
-        hint: "Download ledger report",
+        label: "Download Reconciled CSV",
+        hint: "Accounting export",
         icon: <DownloadSimple size={15} weight="regular" />,
         onSelect: onExportCsv,
       },
       {
         id: "act-passkey",
         group: "Quick actions",
-        label: "Passkey Smart Account & sandbox",
-        hint: "WebAuthn P-256 · stellar-accounts v0.8.0",
+        label: "Passkey Sign-In & Sandbox",
+        hint: "FaceID / TouchID account",
         icon: <Fingerprint size={15} weight="regular" />,
         onSelect: onOpenPasskey,
       },
       {
         id: "act-sync",
         group: "Quick actions",
-        label: "Re-sync Stellar Protocol 30 Testnet",
-        hint: snapshot ? `Ledger #${snapshot.latestLedger}` : "Fetch latest events",
+        label: "Refresh Live Balances",
+        hint: snapshot ? `Ledger #${snapshot.latestLedger}` : "Sync Stellar Testnet",
         icon: <ArrowsClockwise size={15} weight="regular" />,
         onSelect: onSync,
       },
@@ -133,9 +159,11 @@ export function CommandMenu({
       for (const inv of snapshot.invoices.slice(0, 8)) {
         base.push({
           id: `inv-${inv.id.toString()}`,
-          group: "Invoices",
+          group: "Client invoices",
           label: `Invoice #${inv.id.toString()} — ${inv.memoLabel}`,
-          hint: formatUsdc(inv.effectivePaidAmount > 0n ? inv.effectivePaidAmount : inv.expectedAmount),
+          hint: formatUsdc(
+            inv.effectivePaidAmount > 0n ? inv.effectivePaidAmount : inv.expectedAmount,
+          ),
           icon: <Receipt size={15} weight="regular" />,
           onSelect: () => onInspectInvoice(inv),
         });
@@ -145,8 +173,11 @@ export function CommandMenu({
   }, [
     snapshot,
     auditorUnlocked,
+    inspectorMode,
     onNavigate,
+    onGoLanding,
     onToggleAuditor,
+    onToggleInspector,
     onExportCsv,
     onOpenPasskey,
     onSync,
@@ -187,10 +218,10 @@ export function CommandMenu({
     }
   };
 
-  const groups: Array<"Workspaces" | "Quick actions" | "Invoices"> = [
-    "Workspaces",
+  const groups: Array<"Navigation" | "Quick actions" | "Client invoices"> = [
+    "Navigation",
     "Quick actions",
-    "Invoices",
+    "Client invoices",
   ];
 
   return (
@@ -202,9 +233,9 @@ export function CommandMenu({
           onKeyDown={handleKeyDown}
           className="vire-command-content fixed left-1/2 top-[14vh] z-50 w-[calc(100%-2rem)] max-w-[540px] overflow-hidden rounded-[12px] bg-white shadow-[var(--shadow-dialog)] focus:outline-none"
         >
-          <DialogPrimitive.Title className="sr-only">Vire Command Palette</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">Vire Quick Search</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">
-            Navigate workspaces, inspect invoices, or toggle Auditor X-Ray view.
+            Jump to pages, invoices, or toggle Accountant View and Protocol 30 Inspector.
           </DialogPrimitive.Description>
 
           <div className="flex items-center gap-2.5 border-b border-[#141413]/[0.07] px-4 py-3">
@@ -214,7 +245,7 @@ export function CommandMenu({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Jump to workspace, invoice #1001, or action…"
+              placeholder="Search invoices, pages, or actions…"
               className="w-full bg-transparent text-[13.5px] text-[#141413] placeholder:text-[#9A9993] focus:outline-none"
             />
             <kbd className="rounded-[5px] bg-[#F3F2EE] px-1.5 py-0.5 font-mono text-[10px] text-[#7A7974]">
@@ -225,7 +256,7 @@ export function CommandMenu({
           <div className="max-h-[340px] overflow-y-auto p-1.5">
             {filtered.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs text-[#7A7974]">
-                No matching workspace, action, or invoice.
+                No matching pages, invoices, or actions.
               </div>
             ) : (
               groups.map((group) => {

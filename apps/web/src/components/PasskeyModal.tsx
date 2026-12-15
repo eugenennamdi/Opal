@@ -64,13 +64,11 @@ export function PasskeyModal({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
         <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
-            Stellar Smart Account Kit
-          </p>
-          <DialogTitle className="mt-1">Passkey & sandbox access</DialogTitle>
+          <p className="text-xs font-medium text-[#7A7974]">Account Access</p>
+          <DialogTitle className="mt-1">Sign in with FaceID or TouchID</DialogTitle>
           <DialogDescription>
-            Sign in with WebAuthn P-256 or explore live Protocol 30 Testnet proofs in the pre-funded
-            workspace.
+            Create a seedless passkey account, or explore live Stellar Testnet transactions using
+            the pre-funded interactive sandbox.
           </DialogDescription>
         </div>
 
@@ -78,15 +76,15 @@ export function PasskeyModal({
           <div className="vire-surface-subtle p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-medium text-[#141413]">
-                Live Protocol 30 Testnet Sandbox
+                Interactive Testnet Sandbox
               </span>
               <Tag tone="emerald" dot>
                 {connectedWallet ? "Available" : "Active"}
               </Tag>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-[#52514D]">
-              Pre-funded accounts for Meridian Labs, Northstar Corp, three team members, and the
-              Company Auditor. Every transfer generates a real client-side UltraHonk proof.
+              Pre-funded Meridian Labs accounts for the business owner, client, three team members,
+              and accountant—running real live Stellar Testnet proofs with zero setup.
             </p>
           </div>
 
@@ -95,18 +93,18 @@ export function PasskeyModal({
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0E6F4E]">
                   <ShieldCheck size={15} weight="bold" />
-                  Passkey Smart Account connected
+                  Passkey account connected
                 </span>
-                <Tag tone="emerald">WebAuthn P-256</Tag>
+                <Tag tone="emerald">Passkey</Tag>
               </div>
 
               <div className="mt-3.5 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#52514D]">Smart account</span>
+                  <span className="text-[#52514D]">Account ID</span>
                   <CopyChip value={connectedWallet.contractId} explorerKind="contract" />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#52514D]">Confidential recovery scalar</span>
+                  <span className="text-[#52514D]">Private balance recovery key</span>
                   <CopyChip
                     value={connectedWallet.confidentialSkHex}
                     display={`${connectedWallet.confidentialSkHex.slice(0, 12)}…`}
@@ -115,8 +113,8 @@ export function PasskeyModal({
               </div>
 
               <p className="mt-3 text-[11.5px] leading-relaxed text-[#52514D]">
-                Back up this recovery scalar. Because WebAuthn ECDSA assertions are non-deterministic,
-                Grumpkin balance openings derive from this local seed.
+                Save your private balance recovery key somewhere safe—it lets you decrypt your
+                private payroll history on a new device.
               </p>
 
               <Button
@@ -126,28 +124,25 @@ export function PasskeyModal({
                 onClick={onDisconnect}
                 className="mt-3.5 w-full"
               >
-                Return to guided sandbox
+                Switch back to sandbox
               </Button>
             </div>
           ) : (
             <div className="rounded-[10px] bg-white p-4 shadow-[inset_0_0_0_1px_rgba(20,20,19,0.08)]">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Fingerprint size={16} weight="bold" className="text-[#141413]" />
-                  <span className="text-[13px] font-medium text-[#141413]">
-                    Deploy a gasless Passkey account
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] text-[#7A7974]">97.26M / 100M CPU</span>
+              <div className="flex items-center gap-2">
+                <Fingerprint size={16} weight="bold" className="text-[#141413]" />
+                <span className="text-[13px] font-medium text-[#141413]">
+                  Create your own passkey account
+                </span>
               </div>
 
               <p className="mt-1.5 text-xs leading-relaxed text-[#52514D]">
-                Deploys OpenZeppelin <code className="font-mono text-[#141413]">stellar-accounts v0.8.0</code>{" "}
-                with native P-256 verification, sponsored via OpenZeppelin Relayer Channels.
+                Zero seed phrases and zero gas fees—backed by Stellar Smart Account Kit and
+                sponsored via OpenZeppelin Relayer Channels.
               </p>
 
               <div className="mt-3.5">
-                <FieldLabel>Account label</FieldLabel>
+                <FieldLabel>Work email or account label</FieldLabel>
                 <Input
                   type="text"
                   value={label}
@@ -165,11 +160,11 @@ export function PasskeyModal({
               <div className="mt-3.5 grid grid-cols-2 gap-2">
                 <Button type="button" variant="default" disabled={busy} onClick={handleCreate}>
                   <Fingerprint size={14} weight="bold" />
-                  {busy ? "Deploying…" : "Create passkey"}
+                  {busy ? "Creating…" : "Create passkey"}
                 </Button>
                 <Button type="button" variant="secondary" disabled={busy} onClick={handleConnect}>
                   <Key size={14} weight="bold" />
-                  Reconnect
+                  Sign in
                 </Button>
               </div>
             </div>

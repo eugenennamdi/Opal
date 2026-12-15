@@ -4,35 +4,40 @@ import { formatUsdc } from "@vire/sdk";
 import type { WorkspaceSnapshot } from "../lib/vire-runtime";
 
 /**
- * Hairline SVG closed-loop Protocol 30 treasury pipeline visualizer:
- * CAP-84 Inbound W... Invoices -> Single Vault Reserve -> Proofless Lump-Sum Shield -> Private Payroll.
+ * Plain-English 4-stage business capital flow bar:
+ * Collected from Clients -> Operating Balance -> Private Payroll Pool -> Paid Privately.
+ * Surfaces technical Protocol 30 labels only when `inspectorMode` is enabled.
  */
 export function TreasuryFlowBar({
   snapshot,
+  inspectorMode,
   onSelectStage,
 }: {
   snapshot: WorkspaceSnapshot;
+  inspectorMode: boolean;
   onSelectStage: (stage: "invoice" | "shield" | "pay" | "auditor") => void;
 }) {
   const inbound = snapshot.report.totals.totalInboundMuxed;
-  const vaultReserve = snapshot.report.vaultStats.liveBalance;
-  const shielded = snapshot.report.vaultStats.totalShielded;
+  const operatingBalance = snapshot.report.vaultStats.liveBalance;
+  const movedToPayroll = snapshot.report.vaultStats.totalShielded;
   const payoutCount = snapshot.report.payrollEntries.filter((e) => e.type === "transfer").length;
-  const shieldedPct =
-    inbound > 0n ? Math.min(100, Math.round((Number(shielded) / Number(inbound)) * 100)) : 0;
+  const payrollSharePct =
+    inbound > 0n
+      ? Math.min(100, Math.round((Number(movedToPayroll) / Number(inbound)) * 100))
+      : 0;
 
   return (
     <div className="vire-surface overflow-hidden">
       <div className="grid grid-cols-1 divide-y divide-[#141413]/[0.07] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-        {/* Stage 1: Inbound CAP-84 */}
+        {/* Stage 1: Collected from Clients */}
         <button
           type="button"
           onClick={() => onSelectStage("invoice")}
           className="group relative flex cursor-pointer flex-col justify-between p-5 text-left transition-colors duration-150 hover:bg-[#FAF9F6]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
-              01 · CAP-84 Inbound
+            <span className="text-xs font-medium text-[#7A7974]">
+              {inspectorMode ? "01 · CAP-84 Inbound" : "Collected from clients"}
             </span>
             <ArrowRight
               size={12}
@@ -44,19 +49,21 @@ export function TreasuryFlowBar({
             {formatUsdc(inbound)}
           </p>
           <p className="mt-1 text-[11.5px] text-[#7A7974]">
-            {snapshot.report.inboundMuxedDeposits.length} W-deposits · 1 contract
+            {inspectorMode
+              ? `${snapshot.report.inboundMuxedDeposits.length} W-deposits · 1 contract`
+              : `${snapshot.report.inboundMuxedDeposits.length} payments settled`}
           </p>
         </button>
 
-        {/* Stage 2: Public Vault Reserve */}
+        {/* Stage 2: Operating Balance */}
         <button
           type="button"
           onClick={() => onSelectStage("shield")}
           className="group relative flex cursor-pointer flex-col justify-between p-5 text-left transition-colors duration-150 hover:bg-[#FAF9F6]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
-              02 · Vault Reserve
+            <span className="text-xs font-medium text-[#7A7974]">
+              {inspectorMode ? "02 · Vault Reserve (C_vault)" : "Operating balance"}
             </span>
             <ArrowRight
               size={12}
@@ -65,22 +72,22 @@ export function TreasuryFlowBar({
             />
           </div>
           <p className="tabular-nums mt-2.5 font-mono text-[23px] font-medium tracking-[-0.03em] text-[#141413]">
-            {formatUsdc(vaultReserve)}
+            {formatUsdc(operatingBalance)}
           </p>
           <p className="mt-1 text-[11.5px] text-[#7A7974]">
-            Unshielded vUSDC on C_vault
+            {inspectorMode ? "Unshielded vUSDC on C_vault" : "Available to fund payroll"}
           </p>
         </button>
 
-        {/* Stage 3: Proofless Shielded Payroll Pool */}
+        {/* Stage 3: Private Payroll Balance */}
         <button
           type="button"
           onClick={() => onSelectStage("pay")}
           className="group relative flex cursor-pointer flex-col justify-between p-5 text-left transition-colors duration-150 hover:bg-[#FAF9F6]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
-              03 · Shielded Pool
+            <span className="text-xs font-medium text-[#7A7974]">
+              {inspectorMode ? "03 · Shielded Payroll Pool" : "Private payroll balance"}
             </span>
             <LockSimple size={12} weight="bold" className="text-[#0E6F4E]" />
           </div>
@@ -88,19 +95,21 @@ export function TreasuryFlowBar({
             {formatUsdc(snapshot.company.totalConfidential)}
           </p>
           <p className="mt-1 text-[11.5px] text-[#0E6F4E]">
-            {formatUsdc(shielded)} shielded ({snapshot.report.vaultStats.batchCount.toString()} batches)
+            {inspectorMode
+              ? `${formatUsdc(movedToPayroll)} shielded (${snapshot.report.vaultStats.batchCount.toString()} batches)`
+              : `${formatUsdc(movedToPayroll)} funded to date`}
           </p>
         </button>
 
-        {/* Stage 4: Encrypted Private Payroll -> Auditor X-Ray */}
+        {/* Stage 4: Paid Privately */}
         <button
           type="button"
           onClick={() => onSelectStage("auditor")}
           className="group relative flex cursor-pointer flex-col justify-between bg-[#FAF9F6]/70 p-5 text-left transition-colors duration-150 hover:bg-[#F4F3EE]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
-              04 · Private Payroll
+            <span className="text-xs font-medium text-[#7A7974]">
+              {inspectorMode ? "04 · Private Payroll (UltraHonk)" : "Paid privately"}
             </span>
             <ArrowRight
               size={12}
@@ -112,27 +121,30 @@ export function TreasuryFlowBar({
             <p className="tabular-nums font-mono text-[23px] font-medium tracking-[-0.03em] text-[#141413]">
               {payoutCount}
             </p>
-            <span className="font-mono text-xs text-[#7A7974]">UltraHonk txs</span>
+            <span className="text-xs text-[#7A7974]">
+              {inspectorMode ? "UltraHonk txs" : "private payouts"}
+            </span>
           </div>
           <p className="mt-1 text-[11.5px] text-[#52514D] group-hover:text-[#141413]">
-            Hidden on-chain · Inspect in X-Ray
+            Hidden publicly · View as accountant
           </p>
         </button>
       </div>
 
-      {/* Subtle Architectural SVG Telemetry Rail */}
+      {/* Subtle Capital Flow Rail */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#141413]/[0.06] bg-[#FBFBF9] px-5 py-2.5">
         <div className="flex items-center gap-2.5 text-[11.5px] text-[#7A7974]">
-          <span className="inline-flex h-2 w-2 rounded-full bg-[#141413]" />
+          <span className="inline-flex h-2 w-2 rounded-full bg-[#0E6F4E]" />
           <span>
             <strong className="tabular-nums font-mono font-medium text-[#141413]">
-              {shieldedPct}%
+              {payrollSharePct}%
             </strong>{" "}
-            of CAP-84 revenue routed through proofless lump-sum shield into confidential payouts
+            {inspectorMode
+              ? "of CAP-84 revenue routed through proofless lump-sum shield into confidential payouts"
+              : "of client revenue moved into private payroll while keeping individual salaries confidential"}
           </span>
         </div>
 
-        {/* Hairline SVG pipeline flow graphic */}
         <svg
           viewBox="0 0 220 14"
           className="hidden h-3.5 w-52 shrink-0 sm:block"
@@ -142,7 +154,7 @@ export function TreasuryFlowBar({
           <line
             x1="6"
             y1="7"
-            x2={Math.max(16, Math.round(6 + (208 * shieldedPct) / 100))}
+            x2={Math.max(16, Math.round(6 + (208 * payrollSharePct) / 100))}
             y2="7"
             stroke="#141413"
             strokeWidth="1.5"
