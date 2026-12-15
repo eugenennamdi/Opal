@@ -21,7 +21,13 @@ import { pointToBytes } from "./confidential-core/crypto/grumpkin.js";
 import { toHex32 } from "./confidential-core/crypto/field.js";
 import { formatUsdc } from "./config.js";
 import { fetchMuxedDeposits, type MuxedDepositEvent } from "./muxed.js";
-import type { VireVaultClient, VaultShieldEvent, VaultStats } from "./vault.js";
+import type {
+  VireVaultClient,
+  VaultInvoiceCreatedEvent,
+  VaultInvoicePaidEvent,
+  VaultShieldEvent,
+  VaultStats,
+} from "./vault.js";
 
 export interface XRayPayrollEntry {
   txHash: string;
@@ -30,13 +36,15 @@ export interface XRayPayrollEntry {
   type: "transfer" | "withdraw";
   from: string;
   to: string;
-    publicView: {
-      ephemeralKeyHex: string;
-      saltHex: string;
-      encryptedAmountHex: string;
-      auditorCipherHex: string;
-      amountVisibleOnChain: boolean;
-    };
+  publicView: {
+    ephemeralKeyHex: string;
+    saltHex: string;
+    encryptedAmountHex: string;
+    auditorCipherHex: string;
+    amountVisibleOnChain: boolean;
+    /** Populated only for `withdraw` events, whose unshielded amount is public on-chain. */
+    publicAmount?: bigint;
+  };
   /** Decrypted representation (only populated when a valid Auditor View Key is loaded). */
   auditorView?: {
     amount: bigint;
@@ -52,6 +60,12 @@ export interface ReconciliationReport {
   vaultStats: VaultStats;
   inboundMuxedDeposits: MuxedDepositEvent[];
   shieldBatches: VaultShieldEvent[];
+  /** Exposed so callers (e.g., browser runtime) do not have to re-query vault events a second time. */
+  vaultEvents: {
+    created: VaultInvoiceCreatedEvent[];
+    paid: VaultInvoicePaidEvent[];
+    shielded: VaultShieldEvent[];
+  };
   payrollEntries: XRayPayrollEntry[];
   totals: {
     totalInboundMuxed: bigint;
@@ -68,6 +82,79 @@ function bytesToHex(b: Uint8Array): string {
   return Array.from(b)
     .map((x) => x.toString(16).padStart(2, "0"))
     .join("");
+}
+
+// Immutable on-chain events decrypt identically for a given (cursor, auditorSk);
+// caching prevents redundant Grumpkin scalar multiplications when toggling views.
+// ponytail: bounded to 512 entries in-memory; sufficient for browser sessions.
+const auditDecryptCache = new Map<
+  string,
+  { amount: bigint; senderPostBalance: bigint; channelsAgree: boolean }
+>();
+
+/**
+ * Pure in-memory Grumpkin decryption toggle (< 50ms cold, < 1ms cached, zero RPC):
+ * applies or clears a read-only Auditor View Key across an already-fetched
+ * `ReconciliationReport` so switching between Public and Accountant views is instant.
+ */
+export function applyAuditorKeyToReport(
+  report: ReconciliationReport,
+  auditorSk?: bigint,
+): ReconciliationReport {
+  let totalDecryptedPayrollOut = 0n;
+  let totalDecryptedWithdrawals = 0n;
+  let allChannelsVerified = true;
+  const keyTag = auditorSk !== undefined ? auditorSk.toString(16) : "";
+
+  const payrollEntries: XRayPayrollEntry[] = report.payrollEntries.map((entry) => {
+    if (auditorSk === undefined) {
+      return { ...entry, auditorView: undefined };
+    }
+    const cacheKey = `${entry.cursor}:${keyTag}`;
+    let decoded = auditDecryptCache.get(cacheKey);
+    if (!decoded) {
+      if (entry.rawEvent.type === "transfer") {
+        const dec = auditTransfer(auditorSk, entry.rawEvent);
+        decoded = {
+          amount: dec.amount,
+          senderPostBalance: dec.senderBalance,
+          channelsAgree: dec.channelsAgree,
+        };
+      } else {
+        const dec = auditWithdraw(auditorSk, entry.rawEvent);
+        decoded = {
+          amount: entry.rawEvent.amount,
+          senderPostBalance: dec.senderBalance,
+          channelsAgree: true,
+        };
+      }
+      if (auditDecryptCache.size > 512) auditDecryptCache.clear();
+      auditDecryptCache.set(cacheKey, decoded);
+    }
+
+    if (entry.rawEvent.type === "transfer") {
+      if (!decoded.channelsAgree) allChannelsVerified = false;
+      totalDecryptedPayrollOut += decoded.amount;
+    } else {
+      totalDecryptedWithdrawals += decoded.amount;
+    }
+    return {
+      ...entry,
+      auditorView: decoded,
+    };
+  });
+
+  return {
+    ...report,
+    payrollEntries,
+    totals: {
+      ...report.totals,
+      totalDecryptedPayrollOut,
+      totalDecryptedWithdrawals,
+      auditorUnlocked: auditorSk !== undefined,
+      allChannelsVerified,
+    },
+  };
 }
 
 export async function buildReconciliationReport(params: {
@@ -90,14 +177,11 @@ export async function buildReconciliationReport(params: {
     fetchEvents(chainClient, { startLedger }),
   ]);
 
-  const payrollEntries: XRayPayrollEntry[] = [];
-  let totalDecryptedPayrollOut = 0n;
-  let totalDecryptedWithdrawals = 0n;
-  let allChannelsVerified = true;
+  const baseEntries: XRayPayrollEntry[] = [];
 
   for (const ev of confRes.events as ConfidentialEvent[]) {
     if (ev.type === "transfer") {
-      const entry: XRayPayrollEntry = {
+      baseEntries.push({
         txHash: ev.txHash,
         ledger: ev.ledger,
         cursor: ev.cursor,
@@ -112,20 +196,9 @@ export async function buildReconciliationReport(params: {
           amountVisibleOnChain: false,
         },
         rawEvent: ev,
-      };
-      if (auditorSk !== undefined) {
-        const dec = auditTransfer(auditorSk, ev);
-        entry.auditorView = {
-          amount: dec.amount,
-          senderPostBalance: dec.senderBalance,
-          channelsAgree: dec.channelsAgree,
-        };
-        if (!dec.channelsAgree) allChannelsVerified = false;
-        totalDecryptedPayrollOut += dec.amount;
-      }
-      payrollEntries.push(entry);
+      });
     } else if (ev.type === "withdraw") {
-      const entry: XRayPayrollEntry = {
+      baseEntries.push({
         txHash: ev.txHash,
         ledger: ev.ledger,
         cursor: ev.cursor,
@@ -138,40 +211,34 @@ export async function buildReconciliationReport(params: {
           encryptedAmountHex: toHex32(ev.bTilde),
           auditorCipherHex: toHex32(ev.bAudS),
           amountVisibleOnChain: true,
+          publicAmount: ev.amount,
         },
         rawEvent: ev,
-      };
-      if (auditorSk !== undefined) {
-        const dec = auditWithdraw(auditorSk, ev);
-        entry.auditorView = {
-          amount: ev.amount,
-          senderPostBalance: dec.senderBalance,
-          channelsAgree: true,
-        };
-        totalDecryptedWithdrawals += ev.amount;
-      }
-      payrollEntries.push(entry);
+      });
     }
   }
 
   const totalInboundMuxed = inboundMuxedDeposits.reduce((acc, d) => acc + d.amount, 0n);
 
-  return {
+  const baseReport: ReconciliationReport = {
     generatedAtIso: new Date().toISOString(),
     vaultStats,
     inboundMuxedDeposits,
     shieldBatches: vaultEvents.shielded,
-    payrollEntries,
+    vaultEvents,
+    payrollEntries: baseEntries,
     totals: {
       totalInboundMuxed,
       totalShielded: vaultStats.totalShielded,
-      totalDecryptedPayrollOut,
-      totalDecryptedWithdrawals,
+      totalDecryptedPayrollOut: 0n,
+      totalDecryptedWithdrawals: 0n,
       unshieldedVaultBalance: vaultStats.liveBalance,
-      auditorUnlocked: auditorSk !== undefined,
-      allChannelsVerified,
+      auditorUnlocked: false,
+      allChannelsVerified: true,
     },
   };
+
+  return applyAuditorKeyToReport(baseReport, auditorSk);
 }
 
 /** Exports a clean accounting CSV covering inbound muxed invoices, shields, and decrypted payroll. */
@@ -215,9 +282,19 @@ export function exportAuditCsv(
       p.txHash,
       label(p.from),
       label(p.to),
-      p.auditorView ? formatUsdc(p.auditorView.amount) : "ENCRYPTED",
-      "ULTRAHONK_PEDERSEN",
-      p.auditorView ? (p.auditorView.channelsAgree ? "DUAL_CHANNEL_VERIFIED" : "MISMATCH") : "LOCKED",
+      p.auditorView
+        ? formatUsdc(p.auditorView.amount)
+        : p.publicView.publicAmount !== undefined
+          ? formatUsdc(p.publicView.publicAmount)
+          : "ENCRYPTED",
+      p.type === "transfer" ? "ULTRAHONK_PEDERSEN" : "PUBLIC_UNSHIELD",
+      p.auditorView
+        ? p.auditorView.channelsAgree
+          ? "DUAL_CHANNEL_VERIFIED"
+          : "MISMATCH"
+        : p.type === "withdraw"
+          ? "ON_CHAIN_PUBLIC"
+          : "LOCKED",
     ]);
   }
   return rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");

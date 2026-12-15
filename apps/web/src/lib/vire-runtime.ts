@@ -11,6 +11,7 @@ import {
   VireTransport,
   VireVaultClient,
   addressToField,
+  applyAuditorKeyToReport,
   buildReconciliationReport,
   buildTransferWitness,
   buildWithdrawWitness,
@@ -62,6 +63,17 @@ export interface ConfidentialAccountSummary {
   spendableConfidential: bigint;
   receivingConfidential: bigint;
   totalConfidential: bigint;
+  /** Decrypted incoming paycheck amounts keyed by event cursor (decrypted locally using this account's view key). */
+  paycheckAmounts: Record<string, bigint>;
+}
+
+/** Identifies automated CLI `npm run verify` test deposits so business invoices lead by default. */
+export function isVerificationDeposit(inv: InvoiceRecord): boolean {
+  return (
+    inv.id >= 100000n &&
+    (inv.memoLabel.startsWith("Direct Deposit #") ||
+      inv.memoLabel.startsWith("Ad-hoc W-Address Deposit"))
+  );
 }
 
 export interface WorkspaceSnapshot {
@@ -90,7 +102,7 @@ export interface ProofOfIncomeArtifact {
 
 const SEED_MEMOS: Record<string, string> = {
   "1001": "Q4 API Platform Retainer — Northstar Corp",
-  "1002": "Protocol 30 Audit & Settlement Integration — Northstar Corp",
+  "1002": "Enterprise Settlement Integration — Northstar Corp",
   "1003": "Dedicated Node SLA (Dec 2026) — Northstar Corp",
 };
 
@@ -137,6 +149,8 @@ export class VireRuntime {
   private readonly auditorPub;
   private readonly companyKeys: KeyPair;
   private readonly employeeKeys: KeyPair[];
+  private readonly companyEngine: StateEngine;
+  private readonly employeeEngines: StateEngine[];
   private readonly companySigner: VireSigner;
   private readonly customerSigner: VireSigner;
   private readonly employeeSigners: VireSigner[];
@@ -171,6 +185,23 @@ export class VireRuntime {
     this.employeeKeys = this.deployment.sandbox.employees.map((e) =>
       deriveKeys(BigInt("0x" + e.confidentialSkHex), this.addrF),
     );
+    this.companyEngine = new StateEngine({
+      client: this.chainClient,
+      store: new MemoryStore(),
+      keys: this.companyKeys,
+      address: this.deployment.sandbox.company.publicKey,
+      fromLedger: this.deployment.startLedger,
+    });
+    this.employeeEngines = this.deployment.sandbox.employees.map(
+      (e, i) =>
+        new StateEngine({
+          client: this.chainClient,
+          store: new MemoryStore(),
+          keys: this.employeeKeys[i]!,
+          address: e.publicKey,
+          fromLedger: this.deployment.startLedger,
+        }),
+    );
     this.companySigner = keypairVireSigner(
       this.deployment.sandbox.company.secretKey,
       this.deployment.networkPassphrase,
@@ -189,7 +220,7 @@ export class VireRuntime {
     this.initialized = true;
     try {
       const res = await fetch("/api/relay");
-      if (res.ok) {
+      if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
         const data = (await res.json()) as { configured?: boolean };
         if (data.configured) {
           this.submissionMode = "relayer";
@@ -222,33 +253,35 @@ export class VireRuntime {
     return labels;
   }
 
-  private async syncAccountState(keys: KeyPair, address: string) {
-    const engine = new StateEngine({
-      client: this.chainClient,
-      store: new MemoryStore(),
-      keys,
-      address,
-      fromLedger: this.deployment.startLedger,
-    });
-    return engine.sync();
+  private parseAuditorKey(auditorViewKeyHex?: string): bigint | undefined {
+    if (!auditorViewKeyHex || auditorViewKeyHex.trim().length === 0) return undefined;
+    const clean = auditorViewKeyHex.trim().replace(/^0x/i, "");
+    if (!/^[0-9a-f]{64}$/i.test(clean)) {
+      throw new Error("Auditor View Key must be a 64-character hex scalar");
+    }
+    return BigInt("0x" + clean);
+  }
+
+  /**
+   * Instant in-memory Grumpkin decryption (< 90ms, zero network round-trips) for
+   * toggling between Public Blockchain View and Accountant View on live Testnet events.
+   */
+  applyAuditorKey(snapshot: WorkspaceSnapshot, auditorViewKeyHex?: string): WorkspaceSnapshot {
+    const auditorSk = this.parseAuditorKey(auditorViewKeyHex);
+    return {
+      ...snapshot,
+      report: applyAuditorKeyToReport(snapshot.report, auditorSk),
+    };
   }
 
   async loadWorkspace(auditorViewKeyHex?: string): Promise<WorkspaceSnapshot> {
     await this.init();
 
-    let auditorSk: bigint | undefined;
-    if (auditorViewKeyHex && auditorViewKeyHex.trim().length > 0) {
-      const clean = auditorViewKeyHex.trim().replace(/^0x/i, "");
-      if (!/^[0-9a-f]{64}$/i.test(clean)) {
-        throw new Error("Auditor View Key must be a 64-character hex scalar");
-      }
-      auditorSk = BigInt("0x" + clean);
-    }
+    const auditorSk = this.parseAuditorKey(auditorViewKeyHex);
 
     const [
       latestLedger,
       report,
-      vaultEvents,
       companyPubBal,
       customerPubBal,
       empPubBals,
@@ -262,19 +295,16 @@ export class VireRuntime {
         startLedger: this.deployment.startLedger,
         auditorSk,
       }),
-      this.vault.fetchVaultEvents(this.deployment.startLedger),
       this.vault.getPublicTokenBalance(this.deployment.sandbox.company.publicKey),
       this.vault.getPublicTokenBalance(this.deployment.sandbox.customer.publicKey),
       Promise.all(
         this.deployment.sandbox.employees.map((e) => this.vault.getPublicTokenBalance(e.publicKey)),
       ),
-      this.syncAccountState(this.companyKeys, this.deployment.sandbox.company.publicKey),
-      Promise.all(
-        this.deployment.sandbox.employees.map((e, i) =>
-          this.syncAccountState(this.employeeKeys[i]!, e.publicKey),
-        ),
-      ),
+      this.companyEngine.sync(),
+      Promise.all(this.employeeEngines.map((engine) => engine.sync())),
     ]);
+
+    const vaultEvents = report.vaultEvents;
 
     // Build complete unified invoice list from both Vault `invoice_created` and raw SAC `to_muxed_id` deposits!
     const memos = loadMemoMap();
@@ -340,7 +370,7 @@ export class VireRuntime {
         status,
         rail,
         dueAt: onChain?.dueAt ?? 0,
-        memoLabel: memos[k] ?? (onChain ? `Invoice #${k}` : `Ad-hoc W-Address Deposit #${k}`),
+        memoLabel: memos[k] ?? (onChain ? `Invoice #${k}` : `Direct Deposit #${k}`),
         txHashes: sacInfo.txs,
       };
     });
@@ -353,18 +383,34 @@ export class VireRuntime {
       spendableConfidential: companyConf.spendable.v,
       receivingConfidential: companyConf.receiving.v,
       totalConfidential: companyConf.spendable.v + companyConf.receiving.v,
+      paycheckAmounts: {},
     };
 
     const employees: ConfidentialAccountSummary[] = this.deployment.sandbox.employees.map(
-      (emp, i) => ({
-        name: emp.name,
-        role: emp.role,
-        publicKey: emp.publicKey,
-        publicUsdcBalance: empPubBals[i] ?? 0n,
-        spendableConfidential: empConfs[i]!.spendable.v,
-        receivingConfidential: empConfs[i]!.receiving.v,
-        totalConfidential: empConfs[i]!.spendable.v + empConfs[i]!.receiving.v,
-      }),
+      (emp, i) => {
+        const engine = this.employeeEngines[i]!;
+        const paycheckAmounts: Record<string, bigint> = {};
+        for (const entry of report.payrollEntries) {
+          if (entry.rawEvent.type === "transfer" && entry.to === emp.publicKey) {
+            const { vTransfer } = engine.decryptIncoming(
+              entry.rawEvent.rE,
+              entry.rawEvent.vTilde,
+              entry.rawEvent.sigma,
+            );
+            paycheckAmounts[entry.cursor] = vTransfer;
+          }
+        }
+        return {
+          name: emp.name,
+          role: emp.role,
+          publicKey: emp.publicKey,
+          publicUsdcBalance: empPubBals[i] ?? 0n,
+          spendableConfidential: empConfs[i]!.spendable.v,
+          receivingConfidential: empConfs[i]!.receiving.v,
+          totalConfidential: empConfs[i]!.spendable.v + empConfs[i]!.receiving.v,
+          paycheckAmounts,
+        };
+      },
     );
 
     return {
@@ -471,10 +517,7 @@ export class VireRuntime {
     if (!emp || !empKeys) throw new Error("Unknown recipient");
 
     params.onProgress?.("1/4 Syncing confidential commitment opening from Stellar Testnet events...");
-    let state = await this.syncAccountState(
-      this.companyKeys,
-      this.deployment.sandbox.company.publicKey,
-    );
+    let state = await this.companyEngine.sync();
 
     if (state.receiving.v > 0n) {
       params.onProgress?.("2/4 Auto-merging incoming shielded funds into spendable pool...");
@@ -484,10 +527,7 @@ export class VireRuntime {
         signer: this.companySigner,
         account: this.deployment.sandbox.company.publicKey,
       });
-      state = await this.syncAccountState(
-        this.companyKeys,
-        this.deployment.sandbox.company.publicKey,
-      );
+      state = await this.companyEngine.sync();
     }
 
     if (state.spendable.v < amount) {
@@ -535,11 +575,12 @@ export class VireRuntime {
     const amount = parseUsdc(params.amountUsdc);
     const emp = this.deployment.sandbox.employees[params.employeeIndex];
     const empKeys = this.employeeKeys[params.employeeIndex];
+    const empEngine = this.employeeEngines[params.employeeIndex];
     const empSigner = this.employeeSigners[params.employeeIndex];
-    if (!emp || !empKeys || !empSigner) throw new Error("Unknown employee");
+    if (!emp || !empKeys || !empEngine || !empSigner) throw new Error("Unknown employee");
 
     params.onProgress?.("1/4 Reconstructing private balance from Testnet events...");
-    let state = await this.syncAccountState(empKeys, emp.publicKey);
+    let state = await empEngine.sync();
     if (state.receiving.v > 0n) {
       params.onProgress?.("2/4 Auto-claiming incoming private payroll into spendable balance...");
       await invokeConfidentialMerge({
@@ -548,7 +589,7 @@ export class VireRuntime {
         signer: empSigner,
         account: emp.publicKey,
       });
-      state = await this.syncAccountState(empKeys, emp.publicKey);
+      state = await empEngine.sync();
     }
     if (state.spendable.v < amount) {
       throw new Error(

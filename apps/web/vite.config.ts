@@ -34,12 +34,36 @@ function relayerDevProxy(): Plugin {
           return;
         }
         let raw = "";
-        for await (const chunk of req) raw += chunk;
+        let bytes = 0;
+        for await (const chunk of req) {
+          bytes += typeof chunk === "string" ? Buffer.byteLength(chunk) : (chunk as Buffer).length;
+          if (bytes > 262_144) {
+            res.statusCode = 413;
+            res.setHeader("content-type", "application/json");
+            res.end(JSON.stringify({ error: "Payload too large" }));
+            return;
+          }
+          raw += chunk;
+        }
         try {
-          const { func, auth } = JSON.parse(raw) as { func: string; auth: string[] };
+          const parsed = JSON.parse(raw) as { func?: unknown; auth?: unknown };
+          if (
+            typeof parsed.func !== "string" ||
+            parsed.func.trim().length === 0 ||
+            !Array.isArray(parsed.auth) ||
+            !parsed.auth.every((e) => typeof e === "string" && e.length > 0)
+          ) {
+            res.statusCode = 400;
+            res.setHeader("content-type", "application/json");
+            res.end(JSON.stringify({ error: "Expected { func: string, auth: string[] }" }));
+            return;
+          }
           const { ChannelsClient } = await import("@openzeppelin/relayer-plugin-channels");
           const client = new ChannelsClient({ baseUrl, apiKey });
-          const out = await client.submitSorobanTransaction({ func, auth });
+          const out = await client.submitSorobanTransaction({
+            func: parsed.func,
+            auth: parsed.auth as string[],
+          });
           res.setHeader("content-type", "application/json");
           res.end(JSON.stringify({ hash: out.hash, status: out.status, transactionId: out.transactionId }));
         } catch (err) {

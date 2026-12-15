@@ -186,12 +186,12 @@ export function Tag({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-[6px] px-2 py-0.5 text-[11px] font-medium leading-4",
+        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[11px] font-medium leading-4",
         TAG_STYLES[tone],
         className,
       )}
     >
-      {dot && <span className={cn("h-1.5 w-1.5 rounded-full", dotColor)} />}
+      {dot && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dotColor)} />}
       {children}
     </span>
   );

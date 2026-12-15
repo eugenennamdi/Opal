@@ -86,7 +86,7 @@ With **zero environment variables**, `npm run verify` exits `0` only if all four
 npm run dev
 ```
 
-Open `http://localhost:5173`. The interface opens directly into the **Live Protocol 30 Testnet Interactive Sandbox** with instant role switching (**Treasury · Customer · Employee · Auditor & X-Ray**) and serves `COOP: same-origin` + `COEP: credentialless` for multithreaded in-browser UltraHonk proving.
+Open `http://localhost:5173`. The app opens on the **Product Overview** with a live Testnet **Public view ↔ Accountant view** payroll preview, then launches into the pre-funded **Live Protocol 30 Testnet Workspace** (**Overview · Invoices · Payroll & Team · Accountant**, `⌘K` Quick Search, slide-over settlement drawers, and a 1-click **Protocol 30 Inspector** toggle for contracts, CAP-84 `W…` addresses, and Grumpkin ciphertexts). Local dev serves `COOP: same-origin` + `COEP: credentialless` for multithreaded in-browser UltraHonk proving.
 
 *(Optional gasless Relayer mode: copy `.env.example` to `.env` and set `OZ_RELAYER_API_KEY` from `https://channels.openzeppelin.com/testnet/gen` to route transactions through OpenZeppelin Relayer Channels.)*
 

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   CaretDown,
@@ -9,7 +9,7 @@ import {
   Key,
   ShieldCheck,
 } from "@phosphor-icons/react";
-import { STELLAR_TESTNET, exportAuditCsv, formatUsdc } from "@vire/sdk";
+import { STELLAR_TESTNET, formatUsdc } from "@vire/sdk";
 import type { WorkspaceSnapshot } from "../lib/vire-runtime";
 import {
   Button,
@@ -38,17 +38,23 @@ export function AuditorView({
   auditorKeyInput,
   onApplyAuditorKey,
   onClearAuditorKey,
+  onExportCsv,
 }: {
   snapshot: WorkspaceSnapshot;
   inspectorMode: boolean;
   auditorKeyInput: string;
   onApplyAuditorKey: (hex: string) => Promise<void>;
   onClearAuditorKey: () => Promise<void>;
+  onExportCsv: () => void;
 }) {
   const [draftKey, setDraftKey] = useState(auditorKeyInput);
   const [showManualKey, setShowManualKey] = useState(false);
   const [loading, setLoading] = useState(false);
   const [inspectedRow, setInspectedRow] = useState<PayrollRow | null>(null);
+
+  useEffect(() => {
+    setDraftKey(auditorKeyInput);
+  }, [auditorKeyInput]);
 
   const unlocked = snapshot.report.totals.auditorUnlocked;
   const demoViewKey = snapshot.deployment.sandbox.auditor.viewKeyHex;
@@ -88,32 +94,21 @@ export function AuditorView({
     }
   };
 
-  const handleExportCsv = () => {
-    const csv = exportAuditCsv(snapshot.report, snapshot.addressLabels);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `vire-accounting-ledger-${snapshot.latestLedger}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="vire-stagger space-y-7">
       {/* Header + Plain-English Public vs. Accountant Switch */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/[0.07] pb-6">
-        <div className="max-w-[56ch]">
+      <div className="flex flex-col gap-4 border-b border-[#141413]/[0.07] pb-6 xl:flex-row xl:items-end xl:justify-between">
+        <div className="min-w-0">
           <p className="text-xs font-medium text-[#7A7974]">
             Accountant &amp; Audit Access
             {inspectorMode ? ` · Read-only auditor_id = ${snapshot.deployment.auditorId}` : ""}
           </p>
-          <h1 className="font-editorial mt-1.5 text-[32px] font-normal text-[#141413] sm:text-[38px]">
-            What the public sees vs. your accountant.
+          <h1 className="font-editorial mt-1.5 text-[32px] font-normal text-[#141413] sm:text-[36px]">
+            Public ledger vs. accountant view.
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <SegmentedControl
             ariaLabel="Public vs Accountant ledger view"
             options={VISIBILITY_MODES}
@@ -121,7 +116,7 @@ export function AuditorView({
             onChange={(m) => void handleModeChange(m)}
             variant="ink"
           />
-          <Button type="button" variant="secondary" size="md" onClick={handleExportCsv}>
+          <Button type="button" variant="secondary" size="md" onClick={onExportCsv}>
             <DownloadSimple size={14} weight="bold" />
             Download CSV
           </Button>
@@ -345,7 +340,16 @@ export function AuditorView({
 
                   <td className="whitespace-nowrap px-6 py-3.5 text-right">
                     {row.type === "withdraw" && !unlocked ? (
-                      <Tag tone="amber">Public withdrawal</Tag>
+                      <div className="inline-flex flex-col items-end text-right">
+                        <p className="tabular-nums font-mono text-[13.5px] font-medium text-[#141413]">
+                          {row.publicView.publicAmount !== undefined
+                            ? formatUsdc(row.publicView.publicAmount)
+                            : "Public"}
+                        </p>
+                        <p className="mt-0.5 text-[10.5px] text-[#9A5B13]">
+                          Public cash-out · Remaining hidden
+                        </p>
+                      </div>
                     ) : (
                       <XRayAmount
                         unlocked={unlocked && Boolean(row.auditorView)}
@@ -460,24 +464,36 @@ export function AuditorView({
             >
               <div>
                 <p className="text-xs font-medium text-[#7A7974]">
-                  {unlocked ? "Decrypted salary amount" : "Public blockchain visibility"}
+                  {liveInspectedRow.type === "withdraw" && !unlocked
+                    ? "Public cash-out amount (remaining balance hidden)"
+                    : unlocked
+                      ? "Decrypted salary amount"
+                      : "Public blockchain visibility"}
                 </p>
                 <div className="mt-1.5">
-                  <XRayAmount
-                    unlocked={unlocked && Boolean(liveInspectedRow.auditorView)}
-                    large
-                    align="left"
-                    value={
-                      liveInspectedRow.auditorView
-                        ? formatUsdc(liveInspectedRow.auditorView.amount)
-                        : undefined
-                    }
-                    subtext={
-                      liveInspectedRow.auditorView
-                        ? `Remaining pool: ${formatUsdc(liveInspectedRow.auditorView.senderPostBalance)}`
-                        : undefined
-                    }
-                  />
+                  {liveInspectedRow.type === "withdraw" &&
+                  !unlocked &&
+                  liveInspectedRow.publicView.publicAmount !== undefined ? (
+                    <p className="tabular-nums font-mono text-[26px] font-medium leading-tight text-[#141413]">
+                      {formatUsdc(liveInspectedRow.publicView.publicAmount)}
+                    </p>
+                  ) : (
+                    <XRayAmount
+                      unlocked={unlocked && Boolean(liveInspectedRow.auditorView)}
+                      large
+                      align="left"
+                      value={
+                        liveInspectedRow.auditorView
+                          ? formatUsdc(liveInspectedRow.auditorView.amount)
+                          : undefined
+                      }
+                      subtext={
+                        liveInspectedRow.auditorView
+                          ? `Remaining pool: ${formatUsdc(liveInspectedRow.auditorView.senderPostBalance)}`
+                          : undefined
+                      }
+                    />
+                  )}
                 </div>
               </div>
 

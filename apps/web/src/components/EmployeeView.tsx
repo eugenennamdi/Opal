@@ -8,7 +8,7 @@ import {
   LockSimple,
   ShieldCheck,
 } from "@phosphor-icons/react";
-import { formatUsdc, type TransferEvent } from "@vire/sdk";
+import { formatUsdc, parseUsdc, type TransferEvent } from "@vire/sdk";
 import type { ProofOfIncomeArtifact, WorkspaceSnapshot } from "../lib/vire-runtime";
 import {
   Button,
@@ -47,6 +47,7 @@ export function EmployeeView({
 }) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [withdrawAmount, setWithdrawAmount] = useState("500");
+  const [withdrawError, setWithdrawError] = useState<string | null>(null);
   const [artifact, setArtifact] = useState<ProofOfIncomeArtifact | null>(null);
   const [copiedBundle, setCopiedBundle] = useState(false);
   const [showRawBundle, setShowRawBundle] = useState(false);
@@ -128,6 +129,7 @@ export function EmployeeView({
             setSelectedIdx(Number(id));
             setArtifact(null);
             setVerification(null);
+            setWithdrawError(null);
           }}
         />
       </div>
@@ -145,7 +147,7 @@ export function EmployeeView({
           <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
             {inspectorMode
               ? "Reconstructed client-side from Stellar Testnet events"
-              : "Hidden from coworkers and public explorers"}
+              : "Hidden from coworkers and public ledgers"}
           </p>
         </div>
 
@@ -162,6 +164,24 @@ export function EmployeeView({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            setWithdrawError(null);
+            let parsedAmt: bigint;
+            try {
+              parsedAmt = parseUsdc(withdrawAmount);
+            } catch {
+              setWithdrawError("Enter a valid dollar amount (e.g. 500).");
+              return;
+            }
+            if (parsedAmt <= 0n) {
+              setWithdrawError("Amount must be greater than $0.00.");
+              return;
+            }
+            if (parsedAmt > emp.totalConfidential) {
+              setWithdrawError(
+                `Exceeds private balance (${formatUsdc(emp.totalConfidential)} available).`,
+              );
+              return;
+            }
             await onWithdraw({ employeeIndex: selectedIdx, amountUsdc: withdrawAmount });
           }}
           className="bg-[#FBFBF9] p-5"
@@ -171,9 +191,10 @@ export function EmployeeView({
             <button
               type="button"
               disabled={emp.totalConfidential <= 0n}
-              onClick={() =>
-                setWithdrawAmount((Number(emp.totalConfidential) / 1e7).toFixed(2))
-              }
+              onClick={() => {
+                setWithdrawAmount((Number(emp.totalConfidential) / 1e7).toFixed(2));
+                setWithdrawError(null);
+              }}
               className="vire-press cursor-pointer rounded-[5px] bg-[#EFECE6] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#52514D] hover:bg-[#E4E1DA] hover:text-[#141413] disabled:opacity-40"
             >
               Max
@@ -184,7 +205,10 @@ export function EmployeeView({
               type="text"
               required
               value={withdrawAmount}
-              onChange={(e) => setWithdrawAmount(e.target.value)}
+              onChange={(e) => {
+                setWithdrawAmount(e.target.value);
+                setWithdrawError(null);
+              }}
               suffix="USD"
               className="font-mono"
             />
@@ -192,11 +216,17 @@ export function EmployeeView({
               Withdraw
             </Button>
           </div>
-          <p className="mt-2 text-[11px] text-[#7A7974]">
-            {inspectorMode
-              ? "Auto-merges incoming funds and proves UltraHonk withdrawal in WASM."
-              : "Withdraw any amount anytime while keeping the rest private."}
-          </p>
+          {withdrawError ? (
+            <p className="mt-2 rounded-[6px] bg-[#FEF3F2] px-2.5 py-1.5 text-[11px] text-[#B42318]">
+              {withdrawError}
+            </p>
+          ) : (
+            <p className="mt-2 text-[11px] text-[#7A7974]">
+              {inspectorMode
+                ? "Auto-merges incoming funds and proves UltraHonk withdrawal in WASM."
+                : "Withdraw any amount anytime while keeping the rest private."}
+            </p>
+          )}
         </form>
       </section>
 
@@ -357,40 +387,57 @@ export function EmployeeView({
         </div>
 
         <div className="divide-y divide-[#141413]/[0.06]">
-          {myPayouts.map((entry) => (
-            <div
-              key={entry.cursor}
-              className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors duration-150 hover:bg-[#FAF9F6]"
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <Tag tone="crimson">Hidden publicly</Tag>
-                  <span className="text-xs font-medium text-[#141413]">
-                    Payroll payment from Meridian Labs
-                  </span>
-                  <span className="font-mono text-[11px] text-[#7A7974]">
-                    Ledger #{entry.ledger}
-                  </span>
-                  <CopyChip value={entry.txHash} explorerKind="tx" />
-                </div>
-                {inspectorMode && (
-                  <p className="mt-1.5 font-mono text-[11px] text-[#7A7974]">
-                    v_tilde {entry.publicView.encryptedAmountHex.slice(0, 28)}…
-                  </p>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={busy}
-                onClick={() => handleGenerate(entry.rawEvent as TransferEvent)}
-              >
-                <Certificate size={14} weight="bold" />
-                Verify my income
-              </Button>
+          {myPayouts.length === 0 ? (
+            <div className="px-6 py-9 text-center text-xs text-[#7A7974]">
+              No private paychecks received yet for {emp.name}. Run a private payout from{" "}
+              <span className="font-medium text-[#141413]">Overview</span> to see it appear here.
             </div>
-          ))}
+          ) : (
+            myPayouts.map((entry) => {
+              const myAmount = emp.paycheckAmounts[entry.cursor];
+              return (
+                <div
+                  key={entry.cursor}
+                  className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors duration-150 hover:bg-[#FAF9F6]"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {myAmount !== undefined && (
+                        <span className="tabular-nums font-mono text-[14px] font-semibold text-[#141413]">
+                          {formatUsdc(myAmount)}
+                        </span>
+                      )}
+                      <Tag tone="crimson">Hidden publicly</Tag>
+                      <span className="text-xs font-medium text-[#52514D]">
+                        Payroll from Meridian Labs
+                      </span>
+                      {inspectorMode && (
+                        <span className="font-mono text-[11px] text-[#7A7974]">
+                          Ledger #{entry.ledger}
+                        </span>
+                      )}
+                      <CopyChip value={entry.txHash} explorerKind="tx" />
+                    </div>
+                    {inspectorMode && (
+                      <p className="mt-1.5 font-mono text-[11px] text-[#7A7974]">
+                        v_tilde {entry.publicView.encryptedAmountHex.slice(0, 28)}…
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => handleGenerate(entry.rawEvent as TransferEvent)}
+                  >
+                    <Certificate size={14} weight="bold" />
+                    Verify my income
+                  </Button>
+                </div>
+              );
+            })
+          )}
         </div>
       </section>
     </div>

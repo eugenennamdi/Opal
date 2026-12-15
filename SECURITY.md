@@ -25,7 +25,7 @@ Verified via unit tests and 256 randomized `proptest` fuzz runs in `contracts/vi
 1. **Live Balance Reconciliation (`shield_to_payroll`):** Always validates against live `token::Client::balance(&self_addr)` rather than an internal counter, ensuring passive raw `SAC.transfer(to: W…)` deposits and hosted `pay_invoice` calls never desync vault solvency.
 2. **Scoped Nested Authorization:** `shield_to_payroll` invokes `env.authorize_as_current_contract(...)` strictly scoped to the single `underlying.transfer(vault, conf_token, amount)` call before invoking `ConfidentialToken::deposit`.
 3. **Invoice Guards:** Enforces exact muxed contract target (`MuxedAddress` resolving to `C_vault` with non-zero `u64` ID), duplicate invoice rejection, expiration timestamp checks, cancellation finality, and strict no-overpayment bounds.
-4. **Pause & Treasury Key Rotation:** Treasury admin can pause/unpause settlement and rotate the treasury authority (`set_treasury`), requiring authentication from the active treasury address.
+4. **Pause & Treasury Destination Rotation:** The vault `admin` can pause/unpause settlement (`set_paused`) and rotate the confidential treasury destination (`set_treasury`), requiring authentication from `cfg.admin`.
 5. **Soroban CPU Budget Discipline:** Single-signer WebAuthn P-256 Passkey Smart Account + UltraHonk `confidential_transfer` uses `97.26M / 100M` CPU (`2.74M` headroom). Spending-limit policies must be attached to `VireTreasuryVault` (`14.89M` CPU), never stacked onto the confidential token signer rule.
 
 ## Testnet Sandbox Keys Disclaimer

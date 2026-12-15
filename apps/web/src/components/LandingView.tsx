@@ -168,7 +168,7 @@ export function LandingView({
             </div>
 
             <p className="mt-4 text-xs text-[#7A7974]">
-              Pre-funded interactive sandbox · Zero wallet setup required · Real client-side proofs
+              Pre-funded sandbox · Zero setup · Real live Testnet proofs
             </p>
           </div>
 
@@ -238,24 +238,26 @@ export function LandingView({
                     return (
                       <div
                         key={row.cursor}
-                        className="flex items-center justify-between gap-4 px-5 py-4"
+                        className="flex items-center justify-between gap-3 px-5 py-4"
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                             <span className="text-[13.5px] font-medium text-[#141413]">{name}</span>
                             <span className="text-xs text-[#7A7974]">· {role}</span>
                           </div>
-                          <p className="mt-1 font-mono text-[11px] text-[#8A8983]">
+                          <p className="mt-1 truncate font-mono text-[11px] text-[#8A8983]">
                             {auditorUnlocked
                               ? `Settled on Stellar Ledger #${row.ledger} · Verified match`
-                              : `On-chain record: ${row.publicView.encryptedAmountHex.slice(0, 22)}…`}
+                              : `On-chain record: ${row.publicView.encryptedAmountHex.slice(0, 20)}…`}
                           </p>
                         </div>
 
-                        <XRayAmount
-                          unlocked={auditorUnlocked && Boolean(row.auditorView)}
-                          value={row.auditorView ? formatUsdc(row.auditorView.amount) : undefined}
-                        />
+                        <div className="shrink-0">
+                          <XRayAmount
+                            unlocked={auditorUnlocked && Boolean(row.auditorView)}
+                            value={row.auditorView ? formatUsdc(row.auditorView.amount) : undefined}
+                          />
+                        </div>
                       </div>
                     );
                   })
@@ -335,12 +337,12 @@ export function LandingView({
                   reconciliation.
                 </p>
               </div>
-              <span className="mt-5 inline-flex items-center gap-1 text-xs font-medium text-[#141413] group-hover:text-[#0E6F4E]">
+              <span className="mt-5 inline-flex w-fit items-center gap-1 whitespace-nowrap text-xs font-medium text-[#141413] group-hover:text-[#0E6F4E]">
                 Preview Client Checkout
                 <ArrowRight
                   size={12}
                   weight="bold"
-                  className="transition-transform duration-150 group-hover:translate-x-0.5"
+                  className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
                 />
               </span>
             </button>
@@ -366,12 +368,12 @@ export function LandingView({
                   confidential.
                 </p>
               </div>
-              <span className="mt-5 inline-flex items-center gap-1 text-xs font-medium text-[#141413] group-hover:text-[#0E6F4E]">
+              <span className="mt-5 inline-flex w-fit items-center gap-1 whitespace-nowrap text-xs font-medium text-[#141413] group-hover:text-[#0E6F4E]">
                 Open Treasury Overview
                 <ArrowRight
                   size={12}
                   weight="bold"
-                  className="transition-transform duration-150 group-hover:translate-x-0.5"
+                  className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
                 />
               </span>
             </button>
@@ -396,12 +398,12 @@ export function LandingView({
                   employees generate a verified Income Letter for a landlord or bank in one click.
                 </p>
               </div>
-              <span className="mt-5 inline-flex items-center gap-1 text-xs font-medium text-[#141413] group-hover:text-[#0E6F4E]">
-                Generate Income Verification
+              <span className="mt-5 inline-flex w-fit items-center gap-1 whitespace-nowrap text-xs font-medium text-[#141413] group-hover:text-[#0E6F4E]">
+                Try Income Verification
                 <ArrowRight
                   size={12}
                   weight="bold"
-                  className="transition-transform duration-150 group-hover:translate-x-0.5"
+                  className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
                 />
               </span>
             </button>

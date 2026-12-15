@@ -137,8 +137,8 @@ export function PasskeyModal({
               </div>
 
               <p className="mt-1.5 text-xs leading-relaxed text-[#52514D]">
-                Zero seed phrases and zero gas fees—backed by Stellar Smart Account Kit and
-                sponsored via OpenZeppelin Relayer Channels.
+                Zero seed phrases and zero network fees—protected by your device biometrics and
+                Stellar Smart Accounts.
               </p>
 
               <div className="mt-3.5">

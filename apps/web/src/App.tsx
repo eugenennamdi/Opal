@@ -309,7 +309,7 @@ export function App() {
       toast.success(`Income Verification ready for ${out.employeeName}`, {
         id: toastId,
         description: `Generated in ${(out.proveMs / 1000).toFixed(1)}s · Click Verify to confirm as a bank or landlord`,
-        duration: 5000,
+        duration: 4200,
       });
       return out;
     } catch (err) {
@@ -336,6 +336,26 @@ export function App() {
     toast.success("Downloaded reconciled accounting CSV");
   };
 
+  const applyAuditorKeyInstant = useCallback(
+    async (nextKey: string) => {
+      setAuditorKey(nextKey);
+      if (snapshot) {
+        try {
+          const updated = vireRuntime.applyAuditorKey(snapshot, nextKey);
+          setSnapshot(updated);
+          return;
+        } catch (err) {
+          toast.error("Invalid Accountant View Key", {
+            description: String((err as Error)?.message ?? err),
+          });
+          throw err;
+        }
+      }
+      await refresh(nextKey);
+    },
+    [snapshot, refresh],
+  );
+
   const auditorUnlocked = Boolean(snapshot?.report.totals.auditorUnlocked);
 
   // Landing Page View (`/`)
@@ -343,7 +363,7 @@ export function App() {
     return (
       <>
         <Toaster
-          position="bottom-right"
+          position="bottom-center"
           closeButton
           toastOptions={{
             style: {
@@ -364,11 +384,9 @@ export function App() {
               const key =
                 snapshot?.deployment.sandbox.auditor.viewKeyHex ??
                 TESTNET_DEPLOYMENT.sandbox.auditor.viewKeyHex;
-              setAuditorKey(key);
-              await refresh(key);
+              await applyAuditorKeyInstant(key);
             } else {
-              setAuditorKey("");
-              await refresh("");
+              await applyAuditorKeyInstant("");
             }
           }}
           onLaunchWorkspace={navigateWorkspace}
@@ -377,8 +395,8 @@ export function App() {
     );
   }
 
-  const businessInvoiceCount = snapshot
-    ? snapshot.invoices.filter((i) => i.id < 100000n).length
+  const openInvoiceCount = snapshot
+    ? snapshot.invoices.filter((i) => i.status === "OPEN" || i.status === "PARTIAL").length
     : 0;
 
   const navItems: Array<{
@@ -393,15 +411,18 @@ export function App() {
       label: "Overview",
       shortcut: "1",
       icon: <Buildings size={15} weight={tab === "company" ? "fill" : "regular"} />,
-      meta: businessInvoiceCount > 0 ? (
-        <span className="font-mono text-[10.5px] text-[#7A7974]">{businessInvoiceCount}</span>
-      ) : null,
     },
     {
       id: "customer",
       label: "Invoices",
       shortcut: "2",
       icon: <Receipt size={15} weight={tab === "customer" ? "fill" : "regular"} />,
+      meta:
+        openInvoiceCount > 0 ? (
+          <span className="rounded-full bg-[#FDF5E7] px-1.5 py-px font-mono text-[10px] font-medium text-[#9A5B13]">
+            {openInvoiceCount}
+          </span>
+        ) : null,
     },
     {
       id: "employee",
@@ -409,7 +430,7 @@ export function App() {
       shortcut: "3",
       icon: <UserCircle size={15} weight={tab === "employee" ? "fill" : "regular"} />,
       meta: snapshot ? (
-        <span className="font-mono text-[10.5px] text-[#7A7974]">{snapshot.employees.length}</span>
+        <span className="font-mono text-[10.5px] text-[#8A8983]">{snapshot.employees.length}</span>
       ) : null,
     },
     {
@@ -440,7 +461,7 @@ export function App() {
       </a>
 
       <Toaster
-        position="bottom-right"
+        position="bottom-center"
         closeButton
         toastOptions={{
           style: {
@@ -468,6 +489,21 @@ export function App() {
             <span className="text-xs text-[#7A7974]">Meridian Labs</span>
           </button>
           <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={loading || syncing || busy}
+              onClick={() => void refresh()}
+              aria-label="Refresh balances"
+              className="px-2"
+            >
+              <ArrowsClockwise
+                size={15}
+                weight="bold"
+                className={syncing || loading ? "vire-spin-fast" : undefined}
+              />
+            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -583,7 +619,7 @@ export function App() {
                       )}
                       <kbd
                         className={cn(
-                          "hidden rounded bg-[#EFECE6] px-1.5 py-px font-mono text-[10px] text-[#52514D] group-hover:inline-flex",
+                          "hidden rounded-[4px] border border-[#141413]/12 bg-white px-1.5 py-px font-mono text-[10px] text-[#52514D] shadow-[0_1px_0_rgba(20,20,19,0.06)] group-hover:inline-flex",
                           !item.meta && "opacity-0 group-hover:opacity-100",
                         )}
                       >
@@ -757,14 +793,9 @@ export function App() {
                     snapshot={snapshot}
                     inspectorMode={inspectorMode}
                     auditorKeyInput={auditorKey}
-                    onApplyAuditorKey={async (hex) => {
-                      setAuditorKey(hex);
-                      await refresh(hex);
-                    }}
-                    onClearAuditorKey={async () => {
-                      setAuditorKey("");
-                      await refresh("");
-                    }}
+                    onApplyAuditorKey={applyAuditorKeyInstant}
+                    onClearAuditorKey={() => applyAuditorKeyInstant("")}
+                    onExportCsv={handleExportCsv}
                   />
                 )}
               </>
@@ -784,14 +815,18 @@ export function App() {
                   {inspectorMode ? "Hide Protocol 30 Inspector" : "Inspect Protocol 30 Proofs"}
                 </button>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono">
-                  Testnet ·{" "}
-                  <span className={proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : undefined}>
-                    {proverCaps.crossOriginIsolated
-                      ? `Browser ZK Ready (${proverCaps.threads}T)`
-                      : "Browser ZK Ready"}
+                {inspectorMode ? (
+                  <span className="font-mono">
+                    Testnet ·{" "}
+                    <span className={proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : undefined}>
+                      {proverCaps.crossOriginIsolated
+                        ? `Browser ZK Ready (${proverCaps.threads}T)`
+                        : "Browser ZK Ready"}
+                    </span>
                   </span>
-                </span>
+                ) : (
+                  <span>Stellar Testnet · Private proofs ready</span>
+                )}
               </div>
             </div>
           </footer>
@@ -810,12 +845,12 @@ export function App() {
         onToggleAuditor={() => {
           navigateWorkspace("auditor");
           if (auditorUnlocked) {
-            setAuditorKey("");
-            void refresh("");
-          } else if (snapshot) {
-            const k = snapshot.deployment.sandbox.auditor.viewKeyHex;
-            setAuditorKey(k);
-            void refresh(k);
+            void applyAuditorKeyInstant("");
+          } else {
+            const k =
+              snapshot?.deployment.sandbox.auditor.viewKeyHex ??
+              TESTNET_DEPLOYMENT.sandbox.auditor.viewKeyHex;
+            void applyAuditorKeyInstant(k);
           }
         }}
         onToggleInspector={() => setInspectorMode((v) => !v)}

@@ -117,18 +117,21 @@ export interface AuditedTransfer {
 
 /**
  * Decrypt everything a transfer reveals to an auditor holding `k` for BOTH
- * the sender's and the recipient's `auditor_id` — the single-auditor setup
- * where every account registers under auditor id 0.
+ * the sender's and the recipient's `auditor_id` — computing `ecdh(k, R_e)` once
+ * and squeezing both independent sender and recipient auditor channels.
  */
 export function auditTransfer(k: bigint, ev: TransferEvent): AuditedTransfer {
-  const s = auditTransferSenderChannel(k, ev);
-  const r = auditTransferRecipientChannel(k, ev);
+  const sX = ecdh(k, ev.rE);
+  const [mV, mB, mR] = spongeSqueeze3(DOMAIN.AUDITOR_SENDER, sX, ev.sigma);
+  const [mVR, mRR] = spongeSqueeze2(DOMAIN.AUDITOR_RECIPIENT, sX, ev.sigma);
+  const senderAmount = frMod(ev.vAudS - mV);
+  const recipientAmount = frMod(ev.vAudR - mVR);
   return {
-    amount: s.amount,
-    senderBalance: s.senderBalance,
-    senderBlinding: s.senderBlinding,
-    rTransfer: r.rTransfer,
-    channelsAgree: s.amount === r.amount,
+    amount: senderAmount,
+    senderBalance: frMod(ev.bAudS - mB),
+    senderBlinding: frMod(ev.rAudS - mR),
+    rTransfer: frMod(ev.rAudR - mRR),
+    channelsAgree: senderAmount === recipientAmount,
   };
 }
 

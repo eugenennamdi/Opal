@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -8,8 +8,12 @@ import {
   Plus,
   ShieldCheck,
 } from "@phosphor-icons/react";
-import { STELLAR_TESTNET, encodeInvoiceAddress, formatUsdc } from "@vire/sdk";
-import type { InvoiceRecord, WorkspaceSnapshot } from "../lib/vire-runtime";
+import { STELLAR_TESTNET, encodeInvoiceAddress, formatUsdc, parseUsdc } from "@vire/sdk";
+import {
+  isVerificationDeposit,
+  type InvoiceRecord,
+  type WorkspaceSnapshot,
+} from "../lib/vire-runtime";
 import {
   Button,
   CopyChip,
@@ -87,6 +91,24 @@ export function CompanyView({
 
   const [empIdx, setEmpIdx] = useState(0);
   const [payAmount, setPayAmount] = useState("1250");
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFormError(null);
+  }, [dock]);
+
+  useEffect(() => {
+    if (liveVaultNum > 0) {
+      setShieldAmount(liveVaultNum.toFixed(2));
+    }
+  }, [liveVaultNum]);
+
+  useEffect(() => {
+    const cur = Number(invId);
+    if (!Number.isInteger(cur) || snapshot.invoices.some((i) => i.id === BigInt(cur))) {
+      setInvId(String(nextIdSuggestion));
+    }
+  }, [nextIdSuggestion, snapshot.invoices, invId]);
 
   const paidInvoiceIds = snapshot.invoices
     .filter((i) => i.effectivePaidAmount > 0n)
@@ -103,12 +125,12 @@ export function CompanyView({
     }
   }, [invId, snapshot.deployment.contracts.vault]);
 
-  // Separate real numbered client invoices from automated CLI verification test deposits (> 100000)
+  // Separate real numbered client invoices from automated CLI verification test deposits
   const { clientInvoices, verificationDeposits } = useMemo(() => {
     const client: InvoiceRecord[] = [];
     const tests: InvoiceRecord[] = [];
     for (const inv of snapshot.invoices) {
-      if (inv.id >= 100000n && inv.memoLabel.startsWith("Ad-hoc W-Address Deposit")) {
+      if (isVerificationDeposit(inv)) {
         tests.push(inv);
       } else {
         client.push(inv);
@@ -132,8 +154,27 @@ export function CompanyView({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const id = Number(invId);
-    if (!Number.isInteger(id) || id <= 0) return;
+    if (!Number.isInteger(id) || id <= 0) {
+      setFormError("Invoice number must be a positive whole number.");
+      return;
+    }
+    if (snapshot.invoices.some((i) => i.id === BigInt(id))) {
+      setFormError(`Invoice #${id} already exists. Choose a new number (e.g. #${nextIdSuggestion}).`);
+      return;
+    }
+    let parsedAmt: bigint;
+    try {
+      parsedAmt = parseUsdc(invAmount);
+    } catch {
+      setFormError("Enter a valid dollar amount (e.g. 4200 or 4200.50).");
+      return;
+    }
+    if (parsedAmt <= 0n) {
+      setFormError("Invoice amount must be greater than $0.00.");
+      return;
+    }
     await onCreateInvoice({
       invoiceId: id,
       amountUsdc: invAmount,
@@ -145,6 +186,24 @@ export function CompanyView({
 
   const handleShield = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+    let parsedAmt: bigint;
+    try {
+      parsedAmt = parseUsdc(shieldAmount);
+    } catch {
+      setFormError("Enter a valid dollar amount to move to private payroll.");
+      return;
+    }
+    if (parsedAmt <= 0n) {
+      setFormError("Amount must be greater than $0.00.");
+      return;
+    }
+    if (parsedAmt > snapshot.report.vaultStats.liveBalance) {
+      setFormError(
+        `Exceeds operating balance (${formatUsdc(snapshot.report.vaultStats.liveBalance)} available).`,
+      );
+      return;
+    }
     await onShield({
       amountUsdc: shieldAmount,
       invoiceIds: paidInvoiceIds,
@@ -153,6 +212,24 @@ export function CompanyView({
 
   const handlePayroll = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+    let parsedAmt: bigint;
+    try {
+      parsedAmt = parseUsdc(payAmount);
+    } catch {
+      setFormError("Enter a valid payout amount (e.g. 1250).");
+      return;
+    }
+    if (parsedAmt <= 0n) {
+      setFormError("Payout amount must be greater than $0.00.");
+      return;
+    }
+    if (parsedAmt > snapshot.company.totalConfidential) {
+      setFormError(
+        `Exceeds private payroll balance (${formatUsdc(snapshot.company.totalConfidential)} available). Fund payroll first.`,
+      );
+      return;
+    }
     await onPayEmployee({ employeeIndex: empIdx, amountUsdc: payAmount });
   };
 
@@ -239,7 +316,11 @@ export function CompanyView({
                 No invoices match this filter. Create a new invoice on the right.
               </div>
             ) : (
-              visibleInvoices.slice(0, 8).map((inv) => (
+              visibleInvoices.slice(0, 8).map((inv) => {
+                const [titlePart, clientPart] = inv.memoLabel.includes(" — ")
+                  ? inv.memoLabel.split(" — ")
+                  : [inv.memoLabel, null];
+                return (
                 <div
                   key={inv.id.toString()}
                   role="button"
@@ -254,32 +335,21 @@ export function CompanyView({
                   className="group flex cursor-pointer items-center justify-between gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-[#FAF9F6]"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex min-w-0 items-baseline gap-2">
                       <span className="shrink-0 font-mono text-xs font-medium text-[#141413]">
                         #{inv.id.toString()}
                       </span>
-                      <span className="min-w-0 truncate text-[13px] text-[#2F2F2C]">
-                        {inv.memoLabel}
+                      <span className="min-w-0 truncate text-[13px] font-medium text-[#2F2F2C]">
+                        {titlePart}
                       </span>
-                      <Tag
-                        tone={
-                          inv.status === "PAID"
-                            ? "emerald"
-                            : inv.status === "PARTIAL"
-                              ? "amber"
-                              : "neutral"
-                        }
-                        dot
-                        className="shrink-0"
-                      >
-                        {inv.status === "PAID"
-                          ? "Paid"
-                          : inv.status === "PARTIAL"
-                            ? "Partial"
-                            : "Open"}
-                      </Tag>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#7A7974]">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#7A7974]">
+                      {clientPart && (
+                        <>
+                          <span className="font-medium text-[#52514D]">{clientPart}</span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
                       <span>
                         {inv.rail === "RAW_SAC_W"
                           ? inspectorMode
@@ -302,8 +372,25 @@ export function CompanyView({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
+                  <div className="flex shrink-0 items-center gap-3">
+                    <Tag
+                      tone={
+                        inv.status === "PAID"
+                          ? "emerald"
+                          : inv.status === "PARTIAL"
+                            ? "amber"
+                            : "neutral"
+                      }
+                      dot
+                      className="hidden sm:inline-flex"
+                    >
+                      {inv.status === "PAID"
+                        ? "Paid"
+                        : inv.status === "PARTIAL"
+                          ? "Partial"
+                          : "Open"}
+                    </Tag>
+                    <div className="min-w-[82px] text-right">
                       <p className="tabular-nums font-mono text-[13.5px] font-medium text-[#141413]">
                         {formatUsdc(
                           inv.effectivePaidAmount > 0n
@@ -312,7 +399,11 @@ export function CompanyView({
                         )}
                       </p>
                       <p className="mt-0.5 text-[10.5px] text-[#9A9993]">
-                        {inv.txHashes[0] ? "View receipt" : "Due"}
+                        {inv.status === "PAID"
+                          ? "View receipt"
+                          : inv.status === "PARTIAL"
+                            ? "Partial"
+                            : "Due"}
                       </p>
                     </div>
                     <CaretRight
@@ -322,7 +413,8 @@ export function CompanyView({
                     />
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
 
@@ -385,18 +477,42 @@ export function CompanyView({
               </div>
 
               <div>
-                <FieldLabel hint={`Available: ${formatUsdc(snapshot.company.totalConfidential)}`}>
-                  Payout amount
-                </FieldLabel>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[#52514D]">Payout amount</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-[11px] text-[#7A7974]">
+                      Available: {formatUsdc(snapshot.company.totalConfidential)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={snapshot.company.totalConfidential <= 0n}
+                      onClick={() =>
+                        setPayAmount((Number(snapshot.company.totalConfidential) / 1e7).toFixed(2))
+                      }
+                      className="vire-press cursor-pointer rounded-[5px] bg-[#F3F2EE] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#52514D] hover:bg-[#E7E5DF] hover:text-[#141413] disabled:opacity-40"
+                    >
+                      Max
+                    </button>
+                  </div>
+                </div>
                 <Input
                   type="text"
                   required
                   value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
+                  onChange={(e) => {
+                    setPayAmount(e.target.value);
+                    setFormError(null);
+                  }}
                   suffix="USD"
                   className="font-mono"
                 />
               </div>
+
+              {formError && (
+                <p className="rounded-[7px] bg-[#FEF3F2] px-3 py-2 text-xs text-[#B42318]">
+                  {formError}
+                </p>
+              )}
 
               {snapshot.company.totalConfidential <= 0n && (
                 <div className="vire-surface-subtle flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs text-[#52514D]">
@@ -462,11 +578,20 @@ export function CompanyView({
                   type="text"
                   required
                   value={shieldAmount}
-                  onChange={(e) => setShieldAmount(e.target.value)}
+                  onChange={(e) => {
+                    setShieldAmount(e.target.value);
+                    setFormError(null);
+                  }}
                   suffix="USD"
                   className="font-mono"
                 />
               </div>
+
+              {formError && (
+                <p className="rounded-[7px] bg-[#FEF3F2] px-3 py-2 text-xs text-[#B42318]">
+                  {formError}
+                </p>
+              )}
 
               <div className="vire-surface-subtle flex items-center justify-between px-3.5 py-2.5 text-xs">
                 <span className="text-[#7A7974]">Operating balance available</span>
@@ -560,6 +685,12 @@ export function CompanyView({
                 </div>
               )}
 
+              {formError && (
+                <p className="rounded-[7px] bg-[#FEF3F2] px-3 py-2 text-xs text-[#B42318]">
+                  {formError}
+                </p>
+              )}
+
               <Button type="submit" size="lg" disabled={busy} className="w-full">
                 <Plus size={14} weight="bold" />
                 Create client invoice
@@ -612,14 +743,20 @@ export function CompanyView({
               <p className="font-medium text-[#141413]">Unique client deposit address</p>
               <div className="space-y-2.5 rounded-[10px] border border-[#141413]/[0.07] p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[#7A7974]">Stellar deposit address (CAP-84)</p>
+                  <p className="text-[#7A7974]">
+                    {inspectorMode
+                      ? "CAP-84 muxed contract address (W…)"
+                      : "Dedicated deposit address"}
+                  </p>
                   <CopyChip value={inspectedInvoice.muxedAddress} display="Copy" />
                 </div>
                 <div className="rounded-[7px] bg-[#F7F6F2] p-2.5 font-mono text-[11px] leading-relaxed break-all text-[#141413]">
                   {inspectedInvoice.muxedAddress}
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t border-[#141413]/[0.06] pt-2.5">
-                  <span className="text-[#7A7974]">Routes into single vault</span>
+                  <span className="text-[#7A7974]">
+                    {inspectorMode ? "Base vault contract (C_vault)" : "Routes into business account"}
+                  </span>
                   <CopyChip value={snapshot.deployment.contracts.vault} explorerKind="contract" />
                 </div>
               </div>

@@ -13,7 +13,11 @@ import {
   UserCircle,
 } from "@phosphor-icons/react";
 import { formatUsdc } from "@vire/sdk";
-import type { InvoiceRecord, WorkspaceSnapshot } from "../lib/vire-runtime";
+import {
+  isVerificationDeposit,
+  type InvoiceRecord,
+  type WorkspaceSnapshot,
+} from "../lib/vire-runtime";
 import { cn } from "../lib/utils";
 
 export interface CommandItem {
@@ -156,7 +160,10 @@ export function CommandMenu({
     ];
 
     if (snapshot) {
-      for (const inv of snapshot.invoices.slice(0, 8)) {
+      const invoicesForMenu = inspectorMode
+        ? snapshot.invoices
+        : snapshot.invoices.filter((i) => !isVerificationDeposit(i));
+      for (const inv of invoicesForMenu.slice(0, 8)) {
         base.push({
           id: `inv-${inv.id.toString()}`,
           group: "Client invoices",
@@ -253,7 +260,7 @@ export function CommandMenu({
             </kbd>
           </div>
 
-          <div className="max-h-[340px] overflow-y-auto p-1.5">
+          <div className="max-h-[min(520px,62vh)] overflow-y-auto p-1.5 pb-3">
             {filtered.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs text-[#7A7974]">
                 No matching pages, invoices, or actions.
@@ -264,7 +271,7 @@ export function CommandMenu({
                 if (groupItems.length === 0) return null;
                 return (
                   <div key={group} className="mb-1.5 last:mb-0">
-                    <p className="px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-[#9A9993]">
+                    <p className="px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-[#9A9993]">
                       {group}
                     </p>
                     {groupItems.map((item) => {
@@ -277,7 +284,7 @@ export function CommandMenu({
                           onMouseEnter={() => setActiveIdx(idx)}
                           onClick={() => execute(item)}
                           className={cn(
-                            "flex w-full cursor-pointer items-center justify-between gap-3 rounded-[7px] px-2.5 py-2 text-left text-[13px]",
+                            "flex w-full cursor-pointer items-center justify-between gap-3 rounded-[7px] px-2.5 py-1.5 text-left text-[13px]",
                             isActive
                               ? "bg-[#F3F2EE] text-[#141413]"
                               : "text-[#52514D] hover:bg-[#F7F6F2]",
@@ -306,6 +313,11 @@ export function CommandMenu({
                 );
               })
             )}
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-4 py-2 font-mono text-[10.5px] text-[#8A8983]">
+            <span>↑↓ navigate · ↵ open</span>
+            <span>{filtered.length} commands</span>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

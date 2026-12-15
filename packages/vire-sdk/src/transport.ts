@@ -12,6 +12,7 @@
  *    directly to Soroban RPC using the signer's Testnet account.
  */
 import {
+  Account,
   BASE_FEE,
   Contract,
   Keypair,
@@ -310,7 +311,6 @@ export class VireTransport {
     try {
       simAccount = await this.server.getAccount(simAccountId);
     } catch {
-      const { Account } = await import("@stellar/stellar-sdk");
       simAccount = new Account(simAccountId, "0");
     }
 

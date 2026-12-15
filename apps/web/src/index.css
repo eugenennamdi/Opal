@@ -328,12 +328,15 @@
 @media (prefers-reduced-motion: reduce) {
   .vire-enter,
   .vire-stagger > *,
-  .vire-dialog-content[data-state="open"],
   .vire-sheet-content[data-state="open"],
   .vire-decode-focus {
     animation: vireOverlayIn 140ms ease both !important;
     transform: none !important;
     filter: none !important;
+  }
+  .vire-dialog-content[data-state="open"] {
+    animation: vireOverlayIn 140ms ease both !important;
+    transform: translate(-50%, -50%) !important;
   }
   .vire-flow-line {
     animation: none !important;

@@ -9,6 +9,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
+import { cursorLedger } from "./confidential-core/chain/events.js";
 
 export interface MuxedDepositEvent {
   txHash: string;
@@ -74,7 +75,9 @@ export async function fetchMuxedDeposits(
   const deposits: MuxedDepositEvent[] = [];
   let cursor: string | undefined;
 
-  for (let page = 0; page < 10; page++) {
+  // Soroban RPC scans a bounded ~10k ledger window per request, so a short or empty
+  // page does NOT mean we reached the chain head. Page until cursor reaches latestLedger.
+  for (let page = 0; page < 40; page++) {
     const req: rpc.Api.GetEventsRequest = cursor
       ? {
           cursor,
@@ -120,7 +123,10 @@ export async function fetchMuxedDeposits(
         // Ignore non-muxed transfer payloads
       }
     }
-    if (events.length < limit || !res.cursor) break;
+    const prevCursor = cursor;
+    if (!res.cursor) break;
+    if (cursorLedger(res.cursor) >= res.latestLedger) break;
+    if (res.cursor === prevCursor) break;
     cursor = res.cursor;
   }
 

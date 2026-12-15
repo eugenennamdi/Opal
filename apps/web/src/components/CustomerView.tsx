@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { ArrowUpRight, CheckCircle } from "@phosphor-icons/react";
-import { encodeInvoiceAddress, formatUsdc } from "@vire/sdk";
-import type { WorkspaceSnapshot } from "../lib/vire-runtime";
+import { encodeInvoiceAddress, formatUsdc, parseUsdc } from "@vire/sdk";
+import { isVerificationDeposit, type WorkspaceSnapshot } from "../lib/vire-runtime";
 import { Button, CopyChip, FieldLabel, Input, Tag } from "./ui/primitives";
 
 export function CustomerView({
@@ -21,6 +21,7 @@ export function CustomerView({
 }) {
   const [adHocId, setAdHocId] = useState("9042");
   const [adHocAmount, setAdHocAmount] = useState("1500");
+  const [adHocError, setAdHocError] = useState<string | null>(null);
 
   const validAdHocId = /^\d+$/.test(adHocId) && BigInt(adHocId) > 0n ? BigInt(adHocId) : 9042n;
   const previewWAddr = encodeInvoiceAddress(snapshot.deployment.contracts.vault, validAdHocId);
@@ -29,7 +30,7 @@ export function CustomerView({
   const settledInvoices = useMemo(
     () =>
       snapshot.invoices
-        .filter((i) => i.status === "PAID" && (inspectorMode || i.id < 100000n))
+        .filter((i) => i.status === "PAID" && (inspectorMode || !isVerificationDeposit(i)))
         .slice(0, 6),
     [snapshot.invoices, inspectorMode],
   );
@@ -191,40 +192,71 @@ export function CustomerView({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            setAdHocError(null);
+            let parsedAmt: bigint;
+            try {
+              parsedAmt = parseUsdc(adHocAmount);
+            } catch {
+              setAdHocError("Enter a valid dollar amount (e.g. 1500).");
+              return;
+            }
+            if (parsedAmt <= 0n) {
+              setAdHocError("Payment amount must be greater than $0.00.");
+              return;
+            }
+            if (parsedAmt > snapshot.customerPublicBalance) {
+              setAdHocError(
+                `Exceeds client balance (${formatUsdc(snapshot.customerPublicBalance)} available).`,
+              );
+              return;
+            }
             await onPayInvoice({
               invoiceId: validAdHocId,
               amountUsdc: adHocAmount,
               rail: "raw_sac",
             });
           }}
-          className="flex flex-wrap items-end gap-3 border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-6 py-4"
+          className="space-y-3 border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-6 py-4"
         >
-          <div className="w-36">
-            <FieldLabel>Invoice #</FieldLabel>
-            <Input
-              type="number"
-              min={1}
-              value={adHocId}
-              onChange={(e) => setAdHocId(e.target.value)}
-              className="font-mono"
-            />
-          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-36">
+              <FieldLabel>Invoice #</FieldLabel>
+              <Input
+                type="number"
+                min={1}
+                value={adHocId}
+                onChange={(e) => {
+                  setAdHocId(e.target.value);
+                  setAdHocError(null);
+                }}
+                className="font-mono"
+              />
+            </div>
 
-          <div className="w-44">
-            <FieldLabel>Amount</FieldLabel>
-            <Input
-              type="text"
-              value={adHocAmount}
-              onChange={(e) => setAdHocAmount(e.target.value)}
-              suffix="USD"
-              className="font-mono"
-            />
-          </div>
+            <div className="w-44">
+              <FieldLabel>Amount</FieldLabel>
+              <Input
+                type="text"
+                value={adHocAmount}
+                onChange={(e) => {
+                  setAdHocAmount(e.target.value);
+                  setAdHocError(null);
+                }}
+                suffix="USD"
+                className="font-mono"
+              />
+            </div>
 
-          <Button type="submit" disabled={busy} size="md">
-            Send test payment to #{validAdHocId.toString()}
-            <ArrowUpRight size={14} weight="bold" />
-          </Button>
+            <Button type="submit" disabled={busy} size="md">
+              Send test payment to #{validAdHocId.toString()}
+              <ArrowUpRight size={14} weight="bold" />
+            </Button>
+          </div>
+          {adHocError && (
+            <p className="rounded-[7px] bg-[#FEF3F2] px-3 py-2 text-xs text-[#B42318]">
+              {adHocError}
+            </p>
+          )}
         </form>
       </section>
 

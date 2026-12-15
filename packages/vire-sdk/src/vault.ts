@@ -13,6 +13,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { encodeInvoiceAddress } from "./muxed.js";
+import { cursorLedger } from "./confidential-core/chain/events.js";
 import type { TxExecutionMetrics, VireSigner, VireTransport } from "./transport.js";
 
 const NULL_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
@@ -324,54 +325,75 @@ export class VireVaultClient {
     const paid: VaultInvoicePaidEvent[] = [];
     const shielded: VaultShieldEvent[] = [];
 
-    const res = await this.transport.server.getEvents({
-      startLedger,
-      filters: [{ type: "contract", contractIds: [this.vaultId] }],
-      limit: 200,
-    });
+    const limit = 200;
+    let cursor: string | undefined;
 
-    for (const ev of res.events ?? []) {
-      const t0 = ev.topic[0];
-      if (!t0 || t0.type !== "scvSymbol") continue;
-      const name = t0.sym.toString();
-      const val = scValToNative(ev.value) as Record<string, unknown>;
-      if (name === "invoice_created") {
-        const id = BigInt(scValToNative(ev.topic[1]!) as bigint);
-        created.push({
-          txHash: ev.txHash,
-          ledger: ev.ledger,
-          invoiceId: id,
-          muxedAddress: this.invoiceAddress(id),
-          expectedAmount: BigInt(val.expected_amount as bigint),
-          dueAt: Number(val.due_at),
-          memoHashHex: bytesToHex(new Uint8Array(val.memo_hash as Uint8Array)),
-          createdAt: ev.ledgerClosedAt,
-        });
-      } else if (name === "invoice_paid") {
-        const id = BigInt(scValToNative(ev.topic[1]!) as bigint);
-        paid.push({
-          txHash: ev.txHash,
-          ledger: ev.ledger,
-          invoiceId: id,
-          payer: String(val.payer),
-          amount: BigInt(val.amount as bigint),
-          totalPaid: BigInt(val.total_paid as bigint),
-          paidAt: Number(val.paid_at),
-        });
-      } else if (name === "payroll_shielded") {
-        const batchId = BigInt(scValToNative(ev.topic[1]!) as bigint);
-        shielded.push({
-          txHash: ev.txHash,
-          ledger: ev.ledger,
-          batchId,
-          treasury: String(val.treasury),
-          amount: BigInt(val.amount as bigint),
-          invoiceIds: (val.invoice_ids as bigint[]).map((x) => BigInt(x)),
-          vaultBalanceAfter: BigInt(val.vault_balance_after as bigint),
-          createdAt: ev.ledgerClosedAt,
-        });
+    // Soroban RPC scans ~10k ledgers per request; keep paging until cursor catches up to latestLedger.
+    for (let page = 0; page < 40; page++) {
+      const req: rpc.Api.GetEventsRequest = cursor
+        ? {
+            cursor,
+            filters: [{ type: "contract", contractIds: [this.vaultId] }],
+            limit,
+          }
+        : {
+            startLedger,
+            filters: [{ type: "contract", contractIds: [this.vaultId] }],
+            limit,
+          };
+
+      const res = await this.transport.server.getEvents(req);
+
+      for (const ev of res.events ?? []) {
+        const t0 = ev.topic[0];
+        if (!t0 || t0.type !== "scvSymbol") continue;
+        const name = t0.sym.toString();
+        const val = scValToNative(ev.value) as Record<string, unknown>;
+        if (name === "invoice_created") {
+          const id = BigInt(scValToNative(ev.topic[1]!) as bigint);
+          created.push({
+            txHash: ev.txHash,
+            ledger: ev.ledger,
+            invoiceId: id,
+            muxedAddress: this.invoiceAddress(id),
+            expectedAmount: BigInt(val.expected_amount as bigint),
+            dueAt: Number(val.due_at),
+            memoHashHex: bytesToHex(new Uint8Array(val.memo_hash as Uint8Array)),
+            createdAt: ev.ledgerClosedAt,
+          });
+        } else if (name === "invoice_paid") {
+          const id = BigInt(scValToNative(ev.topic[1]!) as bigint);
+          paid.push({
+            txHash: ev.txHash,
+            ledger: ev.ledger,
+            invoiceId: id,
+            payer: String(val.payer),
+            amount: BigInt(val.amount as bigint),
+            totalPaid: BigInt(val.total_paid as bigint),
+            paidAt: Number(val.paid_at),
+          });
+        } else if (name === "payroll_shielded") {
+          const batchId = BigInt(scValToNative(ev.topic[1]!) as bigint);
+          shielded.push({
+            txHash: ev.txHash,
+            ledger: ev.ledger,
+            batchId,
+            treasury: String(val.treasury),
+            amount: BigInt(val.amount as bigint),
+            invoiceIds: (val.invoice_ids as bigint[]).map((x) => BigInt(x)),
+            vaultBalanceAfter: BigInt(val.vault_balance_after as bigint),
+            createdAt: ev.ledgerClosedAt,
+          });
+        }
       }
+
+      const prevCursor = cursor;
+      if (!res.cursor) break;
+      if (cursorLedger(res.cursor) >= res.latestLedger) break;
+      if (res.cursor === prevCursor) break;
+      cursor = res.cursor;
     }
+
     return { created, paid, shielded };
   }
 }

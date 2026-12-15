@@ -26,18 +26,51 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
   }
 
   try {
-    let payload: { func: string; auth: string[] };
+    const MAX_BODY_BYTES = 262_144; // 256 KiB ceiling for Soroban { func, auth } payloads
+    let payload: unknown;
     if (req.body && typeof req.body === "object") {
-      payload = req.body as { func: string; auth: string[] };
+      payload = req.body;
     } else {
       let raw = "";
-      for await (const chunk of req) raw += chunk;
-      payload = JSON.parse(raw) as { func: string; auth: string[] };
+      let bytes = 0;
+      for await (const chunk of req) {
+        bytes += typeof chunk === "string" ? Buffer.byteLength(chunk) : (chunk as Buffer).length;
+        if (bytes > MAX_BODY_BYTES) {
+          res.statusCode = 413;
+          res.setHeader("content-type", "application/json");
+          res.end(JSON.stringify({ error: "Payload too large" }));
+          return;
+        }
+        raw += chunk;
+      }
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        res.statusCode = 400;
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ error: "Invalid JSON body" }));
+        return;
+      }
     }
+
+    const body = payload as { func?: unknown; auth?: unknown } | null;
+    if (
+      !body ||
+      typeof body.func !== "string" ||
+      body.func.trim().length === 0 ||
+      !Array.isArray(body.auth) ||
+      !body.auth.every((entry) => typeof entry === "string" && entry.length > 0)
+    ) {
+      res.statusCode = 400;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ error: "Expected { func: string, auth: string[] }" }));
+      return;
+    }
+
     const client = new ChannelsClient({ baseUrl, apiKey });
     const out = await client.submitSorobanTransaction({
-      func: payload.func,
-      auth: payload.auth,
+      func: body.func,
+      auth: body.auth as string[],
     });
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ hash: out.hash, status: out.status, transactionId: out.transactionId }));
