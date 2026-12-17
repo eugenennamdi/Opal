@@ -82,6 +82,10 @@ export function App() {
   const [passkeyOpen, setPasskeyOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [inspectedInvoice, setInspectedInvoice] = useState<InvoiceRecord | null>(null);
+  const [dockRequest, setDockRequest] = useState<{
+    tab: "pay" | "shield" | "invoice";
+    seq: number;
+  } | null>(null);
   const [connectedPasskey, setConnectedPasskey] = useState<ConnectedPasskeyWallet | null>(null);
 
   const proverCaps = getBrowserProverCapabilities();
@@ -234,6 +238,17 @@ export function App() {
       return {
         title: `Invoice #${p.invoiceId} created for $${p.amountUsdc}`,
         detail: `Unique client deposit address ${res.muxedAddress.slice(0, 8)}…${res.muxedAddress.slice(-6)}`,
+        txHash: res.hash,
+      };
+    });
+  };
+
+  const handleCancelInvoice = async (invoiceId: bigint) => {
+    await runAction(`Cancelling invoice #${invoiceId.toString()}`, async (onProgress) => {
+      const res = await opalRuntime.cancelInvoice({ invoiceId, onProgress });
+      return {
+        title: `Invoice #${invoiceId.toString()} cancelled`,
+        detail: "Hosted checkout disabled on OpalTreasuryVault",
         txHash: res.hash,
       };
     });
@@ -672,10 +687,28 @@ export function App() {
                         />
                       </div>
                       <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#7A7974]">oUSDC</span>
+                        <CopyChip
+                          value={snapshot.deployment.contracts.underlyingSac}
+                          display={`${snapshot.deployment.contracts.underlyingSac.slice(0, 5)}…${snapshot.deployment.contracts.underlyingSac.slice(-4)}`}
+                          explorerKind="contract"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-[#7A7974]">Token</span>
                         <CopyChip
                           value={snapshot.deployment.contracts.confidentialToken}
                           display={`${snapshot.deployment.contracts.confidentialToken.slice(0, 5)}…${snapshot.deployment.contracts.confidentialToken.slice(-4)}`}
+                          explorerKind="contract"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#7A7974]">
+                          Auditor #{snapshot.deployment.auditorId}
+                        </span>
+                        <CopyChip
+                          value={snapshot.deployment.contracts.auditor}
+                          display={`${snapshot.deployment.contracts.auditor.slice(0, 5)}…${snapshot.deployment.contracts.auditor.slice(-4)}`}
                           explorerKind="contract"
                         />
                       </div>
@@ -763,9 +796,12 @@ export function App() {
                     busy={busy}
                     inspectorMode={inspectorMode}
                     inspectedInvoice={inspectedInvoice}
+                    dockRequest={dockRequest}
                     onInspectInvoice={setInspectedInvoice}
                     onOpenAuditor={() => navigateWorkspace("auditor")}
+                    onOpenInvoices={() => navigateWorkspace("customer")}
                     onCreateInvoice={handleCreateInvoice}
+                    onCancelInvoice={handleCancelInvoice}
                     onShield={handleShield}
                     onPayEmployee={handlePayEmployee}
                   />
@@ -776,6 +812,10 @@ export function App() {
                     busy={busy}
                     inspectorMode={inspectorMode}
                     onPayInvoice={handlePayInvoice}
+                    onCreateNewInvoice={() => {
+                      setDockRequest((prev) => ({ tab: "invoice", seq: (prev?.seq ?? 0) + 1 }));
+                      navigateWorkspace("company");
+                    }}
                   />
                 )}
                 {tab === "employee" && (
@@ -786,6 +826,7 @@ export function App() {
                     onWithdraw={handleWithdrawEmployee}
                     onGenerateProofOfIncome={handleGenerateProofOfIncome}
                     onVerifyProofOfIncome={(artifact) => opalRuntime.verifyProofOfIncome(artifact)}
+                    onVerifyExternalProof={(rawJson) => opalRuntime.verifyProofBundleJson(rawJson)}
                   />
                 )}
                 {tab === "auditor" && (

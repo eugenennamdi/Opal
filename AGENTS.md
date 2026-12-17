@@ -9,8 +9,8 @@ npm install && npm run verify
 ```
 
 `npm run verify` exits `0` only if ALL of the following pass with real cryptography and live Stellar Protocol 30 Testnet transactions:
-1. `cargo test --manifest-path contracts/opal-treasury-vault/Cargo.toml` — 5 unit tests + 4 `proptest` fuzz invariants (256 cases) on `OpalTreasuryVault` (`soroban-sdk 30.0.0`).
-2. `npm --workspace @opal/sdk run build && npm --workspace @opal/sdk run typecheck` — strict TypeScript compilation natively on `@stellar/stellar-sdk@17.4.0`.
+1. `cargo test --manifest-path contracts/opal-treasury-vault/Cargo.toml` — 7 unit tests + 4 `proptest` fuzz invariants (256 cases) on `OpalTreasuryVault` (`soroban-sdk 30.0.0`).
+2. `npm --workspace @opal/sdk run build && npm --workspace @opal/sdk run typecheck && npm --workspace @opal/sdk test` — strict TypeScript compilation natively on `@stellar/stellar-sdk@17.4.0` + 6 `@opal/sdk` cryptographic & CAP-84 unit tests.
 3. Live Protocol 30 Testnet reconciliation against `packages/opal-sdk/src/deployment.testnet.json` verifying public chain hides amounts while the read-only Opal Auditor View Key decrypts exact dual-channel totals.
 4. Fresh live Protocol 30 Testnet E2E round-trip: CAP-84 `W…` address encoding → raw `oUSDC_SAC.transfer` → SAC `to_muxed_id` event check → proofless `OpalTreasuryVault.shield_to_payroll` → `ConfidentialToken.merge` → real Noir UltraHonk `confidential_transfer` → live Auditor decryption → real ZK `disclose_recipient` Proof of Income generation & third-party verification.
 
@@ -20,6 +20,7 @@ npm install && npm run verify
 |---|---|
 | Verify everything end-to-end (zero env vars) | `npm run verify` |
 | Run Rust contract unit + `proptest` fuzz tests | `npm run test:contracts` |
+| Run `@opal/sdk` unit tests (CAP-84, Grumpkin ECDH, CSV) | `npm run test:sdk` |
 | Build Protocol 30 contract WASM (`wasm32v1-none`) | `npm run build:contracts` |
 | Inspect SEP-58 reproducible source archive | `stellar contract build archive --dry-run` |
 | Build SDK + copy browser WASM assets + build web app | `npm run build` |

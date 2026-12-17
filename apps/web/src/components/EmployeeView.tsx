@@ -7,6 +7,8 @@ import {
   Copy,
   LockSimple,
   ShieldCheck,
+  ShieldWarning,
+  WarningCircle,
 } from "@phosphor-icons/react";
 import { formatUsdc, parseUsdc, type TransferEvent } from "@opal/sdk";
 import type { ProofOfIncomeArtifact, WorkspaceSnapshot } from "../lib/opal-runtime";
@@ -28,6 +30,7 @@ export function EmployeeView({
   onWithdraw,
   onGenerateProofOfIncome,
   onVerifyProofOfIncome,
+  onVerifyExternalProof,
 }: {
   snapshot: WorkspaceSnapshot;
   busy: boolean;
@@ -38,6 +41,13 @@ export function EmployeeView({
     event: TransferEvent;
   }) => Promise<ProofOfIncomeArtifact>;
   onVerifyProofOfIncome: (artifact: ProofOfIncomeArtifact) => Promise<{
+    amount: bigint;
+    verifyMs: number;
+    eventTxHash: string;
+    ledger: number;
+    steps: string[];
+  }>;
+  onVerifyExternalProof: (rawJson: string) => Promise<{
     amount: bigint;
     verifyMs: number;
     eventTxHash: string;
@@ -59,6 +69,20 @@ export function EmployeeView({
     steps: string[];
   } | null>(null);
   const [verifying, setVerifying] = useState(false);
+
+  // Independent third-party proof verifier (Bank / Landlord portal)
+  const [verifierOpen, setVerifierOpen] = useState(false);
+  const [extJson, setExtJson] = useState("");
+  const [extVerifying, setExtVerifying] = useState(false);
+  const [extTamperNotice, setExtTamperNotice] = useState<string | null>(null);
+  const [extResult, setExtResult] = useState<{
+    amount: bigint;
+    verifyMs: number;
+    eventTxHash: string;
+    ledger: number;
+    steps: string[];
+  } | null>(null);
+  const [extError, setExtError] = useState<string | null>(null);
 
   const emp = snapshot.employees[selectedIdx]!;
 
@@ -97,12 +121,77 @@ export function EmployeeView({
     if (!artifact) return;
     try {
       await navigator.clipboard.writeText(
-        JSON.stringify({ request: artifact.request, bundle: artifact.bundle }, null, 2),
+        JSON.stringify(
+          {
+            request: artifact.request,
+            bundle: artifact.bundle,
+            verifierSecretHex: artifact.verifierSecretHex,
+          },
+          null,
+          2,
+        ),
       );
       setCopiedBundle(true);
       setTimeout(() => setCopiedBundle(false), 1600);
     } catch {
       // ignore
+    }
+  };
+
+  const handleLoadLatestIntoVerifier = () => {
+    if (!artifact) return;
+    setExtJson(
+      JSON.stringify(
+        {
+          request: artifact.request,
+          bundle: artifact.bundle,
+          verifierSecretHex: artifact.verifierSecretHex,
+        },
+        null,
+        2,
+      ),
+    );
+    setExtResult(null);
+    setExtError(null);
+    setExtTamperNotice(null);
+  };
+
+  const handleTamperProofByte = () => {
+    setExtResult(null);
+    setExtError(null);
+    try {
+      const parsed = JSON.parse(extJson) as { bundle?: { proof?: string } };
+      const proof = parsed?.bundle?.proof;
+      if (typeof proof !== "string" || proof.length < 16) {
+        setExtError("Load or paste a valid proof JSON containing bundle.proof first.");
+        return;
+      }
+      const prefixLen = proof.startsWith("0x") || proof.startsWith("0X") ? 2 : 0;
+      const flipIdx = Math.min(prefixLen + 100, proof.length - 2);
+      const original = proof[flipIdx]!;
+      const mutated = original.toLowerCase() === "a" ? "b" : "a";
+      parsed.bundle!.proof = proof.slice(0, flipIdx) + mutated + proof.slice(flipIdx + 1);
+      setExtJson(JSON.stringify(parsed, null, 2));
+      setExtTamperNotice(
+        `Mutated 1 hex nibble at byte offset ${Math.floor((flipIdx - prefixLen) / 2)} of the UltraHonk proof. Click Verify to test real cryptographic forgery rejection.`,
+      );
+    } catch {
+      setExtError("Could not parse proof JSON to tamper with.");
+    }
+  };
+
+  const handleVerifyExternal = async () => {
+    if (!extJson.trim()) return;
+    setExtVerifying(true);
+    setExtResult(null);
+    setExtError(null);
+    try {
+      const res = await onVerifyExternalProof(extJson);
+      setExtResult(res);
+    } catch (err) {
+      setExtError(String((err as Error)?.message ?? err));
+    } finally {
+      setExtVerifying(false);
     }
   };
 
@@ -439,6 +528,162 @@ export function EmployeeView({
             })
           )}
         </div>
+      </section>
+
+      {/* Independent Third-Party Proof Verifier (Bank / Landlord) */}
+      <section className="opal-surface overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setVerifierOpen((v) => !v)}
+          aria-expanded={verifierOpen}
+          className="flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-4 text-left transition-colors duration-150 hover:bg-[#FAF9F6]"
+        >
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <ShieldCheck size={15} weight="bold" className="shrink-0 text-[#0E6F4E]" />
+              <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
+                Independent Proof Verifier (Bank / Landlord)
+              </h2>
+              {inspectorMode && <Tag tone="neutral">Pinned VK · Testnet RPC</Tag>}
+            </div>
+            <p className="mt-0.5 text-xs text-[#7A7974]">
+              Paste any Opal Proof of Income JSON to independently verify a paycheck—or tamper 1
+              byte to confirm UltraHonk rejects forged proofs.
+            </p>
+          </div>
+          <CaretDown
+            size={14}
+            weight="bold"
+            className={cn(
+              "shrink-0 text-[#7A7974] transition-transform duration-150",
+              verifierOpen && "rotate-180",
+            )}
+          />
+        </button>
+
+        {verifierOpen && (
+          <div className="opal-enter space-y-4 border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-6 py-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#52514D]">
+                Proof of Income JSON bundle
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {artifact && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleLoadLatestIntoVerifier}
+                  >
+                    Load latest proof
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!extJson.trim() || extVerifying}
+                  onClick={handleTamperProofByte}
+                >
+                  <ShieldWarning size={13} weight="bold" />
+                  Tamper 1 byte (test forgery)
+                </Button>
+              </div>
+            </div>
+
+            <textarea
+              rows={5}
+              value={extJson}
+              onChange={(e) => {
+                setExtJson(e.target.value);
+                setExtTamperNotice(null);
+                setExtResult(null);
+                setExtError(null);
+              }}
+              placeholder='Paste copied Proof of Income JSON here ({ "request": ..., "bundle": ..., "verifierSecretHex": ... })'
+              className="w-full rounded-[8px] bg-white p-3 font-mono text-[11.5px] leading-relaxed text-[#141413] placeholder:text-[#9A9993] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.1)] focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none"
+            />
+
+            {extTamperNotice && (
+              <div className="flex items-start gap-2 rounded-[8px] border border-[#9A5B13]/20 bg-[#FDF5E7] px-3.5 py-2.5 text-xs text-[#9A5B13]">
+                <WarningCircle size={15} weight="bold" className="mt-0.5 shrink-0" />
+                <span>{extTamperNotice}</span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="emerald"
+                size="md"
+                disabled={!extJson.trim() || extVerifying}
+                onClick={handleVerifyExternal}
+              >
+                <ShieldCheck size={14} weight="bold" />
+                {extVerifying
+                  ? "Verifying proof against Stellar Testnet…"
+                  : "Verify against Stellar Testnet"}
+              </Button>
+              {!artifact && !extJson.trim() && (
+                <span className="text-[11.5px] text-[#7A7974]">
+                  Tip: click <strong>Verify my income</strong> on any paycheck above, then click{" "}
+                  <strong>Load latest proof</strong>.
+                </span>
+              )}
+            </div>
+
+            {extResult && (
+              <div className="opal-enter space-y-3 rounded-[10px] border border-[#0E6F4E]/20 bg-[#EAF5F0]/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle size={18} weight="fill" className="text-[#0E6F4E]" />
+                    <div>
+                      <p className="text-xs font-semibold text-[#0E6F4E]">
+                        Independent Verification Passed
+                      </p>
+                      <p className="text-[11px] text-[#52514D]">
+                        Pinned to Stellar Testnet Ledger #{extResult.ledger} · Verified in{" "}
+                        {extResult.verifyMs} ms
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <CopyChip value={extResult.eventTxHash} explorerKind="tx" />
+                    <span className="tabular-nums font-mono text-[20px] font-semibold text-[#141413]">
+                      {formatUsdc(extResult.amount)}
+                    </span>
+                  </div>
+                </div>
+                <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {extResult.steps.map((s, i) => (
+                    <li
+                      key={i}
+                      className="flex items-start gap-1.5 rounded-[6px] bg-white/80 px-2.5 py-1.5 font-mono text-[10.5px] text-[#2F2F2C]"
+                    >
+                      <Check size={11} weight="bold" className="mt-0.5 shrink-0 text-[#0E6F4E]" />
+                      <span>{s}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {extError && (
+              <div
+                role="alert"
+                className="opal-enter flex items-start gap-2.5 rounded-[10px] border border-[#B42318]/25 bg-[#FEF3F2] p-4 text-xs text-[#B42318]"
+              >
+                <ShieldWarning size={17} weight="fill" className="mt-0.5 shrink-0" />
+                <div className="min-w-0 space-y-1">
+                  <p className="font-semibold">
+                    Proof Rejected — Cryptographic Verification Failed
+                  </p>
+                  <p className="font-mono text-[11px] break-words text-[#912018]">{extError}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

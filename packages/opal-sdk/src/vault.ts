@@ -225,6 +225,19 @@ export class OpalVaultClient {
     });
   }
 
+  /** Cancels an unpaid invoice on-chain so hosted checkout rejects late payments. */
+  async cancelInvoice(params: {
+    invoiceId: bigint | number;
+    signer: OpalSigner;
+  }): Promise<TxExecutionMetrics> {
+    return this.transport.invokeContract({
+      contractId: this.vaultId,
+      method: "cancel_invoice",
+      args: [nativeToScVal(BigInt(params.invoiceId), { type: "u64" })],
+      signer: params.signer,
+    });
+  }
+
   /**
    * Hosted checkout payment via `OpalTreasuryVault.pay_invoice(from, W_addr, amount)`.
    * Enforces expiry, cancellation, and no-overpayment on-chain AND emits SAC `to_muxed_id`.

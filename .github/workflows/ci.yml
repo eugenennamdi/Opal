@@ -59,5 +59,8 @@ jobs:
       - name: Typecheck @opal/sdk (Protocol 30 / stellar-sdk@17.4.0)
         run: npm --workspace @opal/sdk run typecheck
 
+      - name: Run @opal/sdk unit tests (CAP-84 codec, USDC math, Grumpkin auditor decrypt)
+        run: npm run test:sdk
+
       - name: Build SDK, copy Noir/bb.js WASM assets, and bundle web app
         run: npm run build

@@ -67,9 +67,12 @@ execSync("cargo test --manifest-path contracts/opal-treasury-vault/Cargo.toml", 
 });
 console.log("✓ All OpalTreasuryVault unit tests + 256 proptest fuzz invariants passed");
 
-banner("2/4 TypeScript SDK Strict Typecheck (@stellar/stellar-sdk 17.4.0)");
-execSync("npm --workspace @opal/sdk run typecheck", { cwd: ROOT, stdio: "inherit" });
-console.log("✓ @opal/sdk compiled & typechecked cleanly with zero errors");
+banner("2/4 TypeScript SDK Strict Typecheck & Unit Tests (@stellar/stellar-sdk 17.4.0)");
+execSync("npm --workspace @opal/sdk run typecheck && npm --workspace @opal/sdk test", {
+  cwd: ROOT,
+  stdio: "inherit",
+});
+console.log("✓ @opal/sdk compiled, typechecked, and passed all unit tests");
 
 banner("3/4 Live Protocol 30 Testnet Audit & Opal X-Ray Reconciliation");
 const deploy = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));

@@ -7,6 +7,8 @@ import {
   PaperPlaneTilt,
   Plus,
   ShieldCheck,
+  Warning,
+  XCircle,
 } from "@phosphor-icons/react";
 import { STELLAR_TESTNET, encodeInvoiceAddress, formatUsdc, parseUsdc } from "@opal/sdk";
 import {
@@ -37,14 +39,26 @@ const DOCK_TABS: readonly SegmentOption<DockAction>[] = [
   { id: "invoice", label: "New invoice" },
 ];
 
+function formatDueLabel(dueAt: number): string | null {
+  if (!dueAt || dueAt <= 0) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const diffSec = dueAt - nowSec;
+  if (diffSec <= 0) return "Past due";
+  const days = Math.ceil(diffSec / 86400);
+  return days <= 1 ? "Due in <1d" : `Due in ${days}d`;
+}
+
 export function CompanyView({
   snapshot,
   busy,
   inspectorMode,
   inspectedInvoice,
+  dockRequest,
   onInspectInvoice,
   onOpenAuditor,
+  onOpenInvoices,
   onCreateInvoice,
+  onCancelInvoice,
   onShield,
   onPayEmployee,
 }: {
@@ -52,14 +66,17 @@ export function CompanyView({
   busy: boolean;
   inspectorMode: boolean;
   inspectedInvoice: InvoiceRecord | null;
+  dockRequest?: { tab: DockAction; seq: number } | null;
   onInspectInvoice: (inv: InvoiceRecord | null) => void;
   onOpenAuditor: () => void;
+  onOpenInvoices: () => void;
   onCreateInvoice: (p: {
     invoiceId: number;
     amountUsdc: string;
     dueDays: number;
     memo: string;
   }) => Promise<void>;
+  onCancelInvoice: (invoiceId: bigint) => Promise<void>;
   onShield: (p: { amountUsdc: string; invoiceIds: bigint[] }) => Promise<void>;
   onPayEmployee: (p: { employeeIndex: number; amountUsdc: string }) => Promise<void>;
 }) {
@@ -92,6 +109,25 @@ export function CompanyView({
   const [empIdx, setEmpIdx] = useState(0);
   const [payAmount, setPayAmount] = useState("1250");
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<bigint | null>(null);
+
+  useEffect(() => {
+    if (dockRequest) {
+      setDock(dockRequest.tab);
+    }
+  }, [dockRequest]);
+
+  useEffect(() => {
+    setConfirmCancelId(null);
+  }, [inspectedInvoice?.id]);
+
+  const liveInspectedInvoice = useMemo(
+    () =>
+      inspectedInvoice
+        ? snapshot.invoices.find((i) => i.id === inspectedInvoice.id) ?? inspectedInvoice
+        : null,
+    [inspectedInvoice, snapshot.invoices],
+  );
 
   useEffect(() => {
     setFormError(null);
@@ -260,6 +296,20 @@ export function CompanyView({
         </div>
       </div>
 
+      {/* On-chain Emergency Pause Warning */}
+      {snapshot.report.vaultStats.paused && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-[10px] border border-[#9A5B13]/20 bg-[#FDF5E7] px-4 py-3 text-xs text-[#9A5B13]"
+        >
+          <Warning size={16} weight="bold" className="shrink-0" />
+          <span>
+            <strong>Vault paused on-chain.</strong> Hosted invoice checkouts and payroll shielding
+            are halted until the treasury admin unpauses the vault.
+          </span>
+        </div>
+      )}
+
       {/* Interactive Capital Flow Bar */}
       <TreasuryFlowBar
         snapshot={snapshot}
@@ -351,16 +401,27 @@ export function CompanyView({
                         </>
                       )}
                       <span>
-                        {inv.rail === "RAW_SAC_W"
-                          ? inspectorMode
-                            ? "Raw W-SAC transfer"
-                            : "Direct wallet transfer"
-                          : inv.rail === "HOSTED_VAULT"
+                        {inv.status === "CANCELLED"
+                          ? "Invoice cancelled"
+                          : inv.rail === "RAW_SAC_W"
                             ? inspectorMode
-                              ? "Hosted vault call"
-                              : "Hosted invoice checkout"
-                            : "Awaiting payment"}
+                              ? "Raw W-SAC transfer"
+                              : "Direct wallet transfer"
+                            : inv.rail === "HOSTED_VAULT"
+                              ? inspectorMode
+                                ? "Hosted vault call"
+                                : "Hosted invoice checkout"
+                              : "Awaiting payment"}
                       </span>
+                      {(inv.status === "OPEN" || inv.status === "PARTIAL") &&
+                        formatDueLabel(inv.dueAt) && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono text-[#9A5B13]">
+                              {formatDueLabel(inv.dueAt)}
+                            </span>
+                          </>
+                        )}
                       {inspectorMode && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -379,7 +440,9 @@ export function CompanyView({
                           ? "emerald"
                           : inv.status === "PARTIAL"
                             ? "amber"
-                            : "neutral"
+                            : inv.status === "OPEN"
+                              ? "amber"
+                              : "neutral"
                       }
                       dot
                       className="hidden sm:inline-flex"
@@ -388,10 +451,19 @@ export function CompanyView({
                         ? "Paid"
                         : inv.status === "PARTIAL"
                           ? "Partial"
-                          : "Open"}
+                          : inv.status === "CANCELLED"
+                            ? "Cancelled"
+                            : "Open"}
                     </Tag>
                     <div className="min-w-[82px] text-right">
-                      <p className="tabular-nums font-mono text-[13.5px] font-medium text-[#141413]">
+                      <p
+                        className={cn(
+                          "tabular-nums font-mono text-[13.5px] font-medium",
+                          inv.status === "CANCELLED"
+                            ? "text-[#9A9993] line-through"
+                            : "text-[#141413]",
+                        )}
+                      >
                         {formatUsdc(
                           inv.effectivePaidAmount > 0n
                             ? inv.effectivePaidAmount
@@ -403,7 +475,9 @@ export function CompanyView({
                           ? "View receipt"
                           : inv.status === "PARTIAL"
                             ? "Partial"
-                            : "Due"}
+                            : inv.status === "CANCELLED"
+                              ? "Cancelled"
+                              : "Due"}
                       </p>
                     </div>
                     <CaretRight
@@ -702,40 +776,55 @@ export function CompanyView({
 
       {/* Clean Slide-Over Invoice Receipt & Proof Drawer */}
       <InspectorSheet
-        open={Boolean(inspectedInvoice)}
+        open={Boolean(liveInspectedInvoice)}
         onOpenChange={(open) => !open && onInspectInvoice(null)}
         eyebrow="Invoice receipt"
-        title={inspectedInvoice ? `Invoice #${inspectedInvoice.id.toString()}` : ""}
-        subtitle={inspectedInvoice?.memoLabel}
+        title={liveInspectedInvoice ? `Invoice #${liveInspectedInvoice.id.toString()}` : ""}
+        subtitle={liveInspectedInvoice?.memoLabel}
       >
-        {inspectedInvoice && (
+        {liveInspectedInvoice && (
           <div className="space-y-6">
             <div className="flex items-end justify-between rounded-[10px] bg-[#F7F6F2] p-4 shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]">
               <div>
-                <p className="text-xs font-medium text-[#7A7974]">Amount settled</p>
-                <p className="tabular-nums mt-1 font-mono text-[26px] font-medium text-[#141413]">
+                <p className="text-xs font-medium text-[#7A7974]">
+                  {liveInspectedInvoice.status === "CANCELLED"
+                    ? "Cancelled amount"
+                    : liveInspectedInvoice.effectivePaidAmount > 0n
+                      ? "Amount settled"
+                      : "Amount due"}
+                </p>
+                <p
+                  className={cn(
+                    "tabular-nums mt-1 font-mono text-[26px] font-medium",
+                    liveInspectedInvoice.status === "CANCELLED"
+                      ? "text-[#9A9993] line-through"
+                      : "text-[#141413]",
+                  )}
+                >
                   {formatUsdc(
-                    inspectedInvoice.effectivePaidAmount > 0n
-                      ? inspectedInvoice.effectivePaidAmount
-                      : inspectedInvoice.expectedAmount,
+                    liveInspectedInvoice.effectivePaidAmount > 0n
+                      ? liveInspectedInvoice.effectivePaidAmount
+                      : liveInspectedInvoice.expectedAmount,
                   )}
                 </p>
               </div>
               <Tag
                 tone={
-                  inspectedInvoice.status === "PAID"
+                  liveInspectedInvoice.status === "PAID"
                     ? "emerald"
-                    : inspectedInvoice.status === "PARTIAL"
+                    : liveInspectedInvoice.status === "PARTIAL" || liveInspectedInvoice.status === "OPEN"
                       ? "amber"
                       : "neutral"
                 }
                 dot
               >
-                {inspectedInvoice.status === "PAID"
+                {liveInspectedInvoice.status === "PAID"
                   ? "Paid"
-                  : inspectedInvoice.status === "PARTIAL"
+                  : liveInspectedInvoice.status === "PARTIAL"
                     ? "Partial"
-                    : "Open"}
+                    : liveInspectedInvoice.status === "CANCELLED"
+                      ? "Cancelled"
+                      : "Open"}
               </Tag>
             </div>
 
@@ -748,10 +837,10 @@ export function CompanyView({
                       ? "CAP-84 muxed contract address (W…)"
                       : "Dedicated deposit address"}
                   </p>
-                  <CopyChip value={inspectedInvoice.muxedAddress} display="Copy" />
+                  <CopyChip value={liveInspectedInvoice.muxedAddress} display="Copy" />
                 </div>
                 <div className="rounded-[7px] bg-[#F7F6F2] p-2.5 font-mono text-[11px] leading-relaxed break-all text-[#141413]">
-                  {inspectedInvoice.muxedAddress}
+                  {liveInspectedInvoice.muxedAddress}
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t border-[#141413]/[0.06] pt-2.5">
                   <span className="text-[#7A7974]">
@@ -768,30 +857,106 @@ export function CompanyView({
                 <div className="flex items-center justify-between px-4 py-2.5">
                   <span className="text-[#7A7974]">Payment method</span>
                   <span className="font-medium text-[#141413]">
-                    {inspectedInvoice.rail === "RAW_SAC_W"
-                      ? "Direct wallet transfer (W…)"
-                      : inspectedInvoice.rail === "HOSTED_VAULT"
-                        ? "Hosted invoice checkout"
-                        : inspectedInvoice.rail}
+                    {liveInspectedInvoice.status === "CANCELLED"
+                      ? "Cancelled on-chain"
+                      : liveInspectedInvoice.rail === "RAW_SAC_W"
+                        ? "Direct wallet transfer (W…)"
+                        : liveInspectedInvoice.rail === "HOSTED_VAULT"
+                          ? "Hosted invoice checkout"
+                          : "Awaiting payment"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-2.5">
                   <span className="text-[#7A7974]">Invoice number</span>
-                  <span className="font-mono text-[#141413]">#{inspectedInvoice.id.toString()}</span>
+                  <span className="font-mono text-[#141413]">
+                    #{liveInspectedInvoice.id.toString()}
+                  </span>
                 </div>
+                {formatDueLabel(liveInspectedInvoice.dueAt) &&
+                  (liveInspectedInvoice.status === "OPEN" ||
+                    liveInspectedInvoice.status === "PARTIAL") && (
+                    <div className="flex items-center justify-between px-4 py-2.5">
+                      <span className="text-[#7A7974]">Due window</span>
+                      <span className="font-mono text-[#9A5B13]">
+                        {formatDueLabel(liveInspectedInvoice.dueAt)}
+                      </span>
+                    </div>
+                  )}
                 <div className="flex items-center justify-between px-4 py-2.5">
                   <span className="text-[#7A7974]">Total received</span>
                   <span className="tabular-nums font-mono text-[#141413]">
-                    {formatUsdc(inspectedInvoice.effectivePaidAmount)}
+                    {formatUsdc(liveInspectedInvoice.effectivePaidAmount)}
                   </span>
                 </div>
               </div>
             </div>
 
-            {inspectedInvoice.txHashes.length > 0 && (
+            {(liveInspectedInvoice.status === "OPEN" ||
+              liveInspectedInvoice.status === "PARTIAL") && (
+              <div className="space-y-2.5">
+                <p className="text-xs font-medium text-[#141413]">Invoice actions</p>
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    size="md"
+                    onClick={() => {
+                      onInspectInvoice(null);
+                      onOpenInvoices();
+                    }}
+                    className="w-full"
+                  >
+                    Open Client Checkout
+                    <ArrowRight size={13} weight="bold" />
+                  </Button>
+                  {liveInspectedInvoice.status === "OPEN" &&
+                    liveInspectedInvoice.effectivePaidAmount === 0n &&
+                    (confirmCancelId === liveInspectedInvoice.id ? (
+                      <div className="flex items-center gap-2 rounded-[9px] border border-[#B42318]/20 bg-[#FEF3F2] p-2.5">
+                        <span className="flex-1 text-[11.5px] font-medium text-[#B42318]">
+                          Cancel #{liveInspectedInvoice.id.toString()} on Stellar?
+                        </span>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => setConfirmCancelId(null)}
+                        >
+                          Keep
+                        </Button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={async () => {
+                            await onCancelInvoice(liveInspectedInvoice.id);
+                            setConfirmCancelId(null);
+                          }}
+                          className="opal-press inline-flex h-8 cursor-pointer items-center gap-1 rounded-[7px] bg-[#B42318] px-2.5 text-xs font-medium text-white hover:bg-[#912018] disabled:opacity-40"
+                        >
+                          Confirm cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        disabled={busy}
+                        onClick={() => setConfirmCancelId(liveInspectedInvoice.id)}
+                        className="w-full text-[#B42318] hover:bg-[#FEF3F2]"
+                      >
+                        <XCircle size={14} weight="bold" />
+                        Cancel invoice
+                      </Button>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {liveInspectedInvoice.txHashes.length > 0 && (
               <div className="space-y-2.5">
                 <p className="text-xs font-medium text-[#141413]">On-chain proof</p>
-                {inspectedInvoice.txHashes.map((hash) => (
+                {liveInspectedInvoice.txHashes.map((hash) => (
                   <a
                     key={hash}
                     href={`${STELLAR_TESTNET.explorerBaseUrl}/tx/${hash}`}

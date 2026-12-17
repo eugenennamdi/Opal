@@ -52,8 +52,8 @@ flowchart LR
 
 | Path | Description |
 |---|---|
-| [`contracts/opal-treasury-vault/`](contracts/opal-treasury-vault/) | `soroban-sdk 30.0.0` Rust contract (`OpalTreasuryVault`), 5 unit tests + 4 `proptest` fuzz invariants (256 randomized cases), `wasm32v1-none` release target |
-| [`packages/opal-sdk/`](packages/opal-sdk/) | Unified Protocol 30 TypeScript SDK natively on `@stellar/stellar-sdk@17.4.0` (`muxed.ts`, `vault.ts`, `confidential-ops.ts`, `transport.ts`, `reconcile.ts`, `passkey.ts`, Noir circuits & VKs) |
+| [`contracts/opal-treasury-vault/`](contracts/opal-treasury-vault/) | `soroban-sdk 30.0.0` Rust contract (`OpalTreasuryVault`), 7 unit tests + 4 `proptest` fuzz invariants (256 randomized cases), `wasm32v1-none` release target |
+| [`packages/opal-sdk/`](packages/opal-sdk/) | Unified Protocol 30 TypeScript SDK natively on `@stellar/stellar-sdk@17.4.0` (`muxed.ts`, `vault.ts`, `confidential-ops.ts`, `transport.ts`, `reconcile.ts`, `passkey.ts`, Noir circuits & VKs) + `node:test` unit suite |
 | [`apps/web/`](apps/web/) | React 19 + Vite web application with COOP/COEP browser WASM prover, interactive Testnet sandbox, Opal X-Ray Ledger, Passkey Smart Account modal, and `/api/relay` serverless proxy |
 | [`scripts/`](scripts/) | `verify.mjs` (1-command full-stack live Testnet verifier), `deploy-testnet.mjs` (full Protocol 30 deployer & seeder), `copy-wasm-assets.mjs` |
 | [`AGENTS.md`](AGENTS.md) | Machine-readable commands and architecture invariants for auditors and coding agents |
@@ -75,8 +75,8 @@ npm run verify
 ```
 
 With **zero environment variables**, `npm run verify` exits `0` only if all four stages succeed with real cryptography and live Testnet transactions:
-1. **Rust Contract & Fuzz Suite:** Runs all 9 tests in `contracts/opal-treasury-vault` including 256 `proptest` fuzz cases covering balance conservation, no-overpayment, expiry boundaries, and shield caps.
-2. **SDK Build & Strict Typecheck:** Compiles and typechecks `@opal/sdk` natively on `@stellar/stellar-sdk@17.4.0`.
+1. **Rust Contract & Fuzz Suite:** Runs all 11 tests (7 unit + 4 `proptest` fuzz suites, 256 cases) in `contracts/opal-treasury-vault` covering authorization guards, cancellation, public withdrawal, balance conservation, no-overpayment, expiry boundaries, and shield caps.
+2. **SDK Build, Strict Typecheck & Unit Tests:** Compiles, typechecks, and runs 6 unit tests on `@opal/sdk` natively on `@stellar/stellar-sdk@17.4.0` (CAP-84 `W…` codecs, 7-decimal stroop math, Grumpkin dual-channel audit decryption, wrong-key rejection, CSV escaping).
 3. **Live Testnet Opal X-Ray Reconciliation:** Reads the live seeded Testnet state (`deployment.testnet.json`) and asserts that public chain data keeps amounts opaque while the read-only Opal Auditor View Key decrypts exact dual-channel totals.
 4. **Fresh Live Protocol 30 E2E Round-Trip:** Encodes a fresh CAP-84 `W…` address → sends a raw `oUSDC_SAC.transfer` → asserts SAC `to_muxed_id` event emission → runs proofless `OpalTreasuryVault.shield_to_payroll()` → generates a real Noir UltraHonk proof → executes `confidential_transfer` on Testnet → decrypts with the Opal Auditor View Key → generates & third-party verifies a real ZK Employee Proof of Income (`disclose_recipient`).
 
@@ -119,6 +119,7 @@ All contracts are deployed and actively verifiable on Stellar Testnet (`https://
 | Raw `W…` Invoice `#1001` | `$3,500` paid directly via `oUSDC_SAC.transfer(to: W…)` | [`7fab2ec2…df6b7d`](https://stellar.expert/explorer/testnet/tx/7fab2ec27ff98cc2577d70d0a28a63cb2c057fab5ab0c0b78b4d904d06df6b7d) |
 | Hosted Invoice `#1002` | `$6,500` paid via `OpalTreasuryVault.pay_invoice` | [`e1f58c75…59f38b2`](https://stellar.expert/explorer/testnet/tx/e1f58c756025730de52e9c7a3d6030019b024aa9385b5e101d0c23eba59f38b2) |
 | Hosted Invoice `#1003` | `$5,000` paid via `OpalTreasuryVault.pay_invoice` | [`24ab5392…28c0ba`](https://stellar.expert/explorer/testnet/tx/24ab5392de87a40dde4f978d0d761f631a35aa09332591c22ab48b7bb828c0ba) |
+| Open Invoice `#1004` | `$2,400` open invoice ready for live checkout (`Due in 14d`) | [`8131436c…74ba7`](https://stellar.expert/explorer/testnet/tx/8131436ce24e731bbb2cbcef14285ce9116a62398cbfaede47e7eba32ed74ba7) |
 | Lump-Sum Shield Batch | `$12,000` proofless shield (`17.65M` CPU) | [`23b473fa…473082`](https://stellar.expert/explorer/testnet/tx/23b473fa0cf97114f14c0d2fd0df9299cae65cb03c0afa7840d6f50781473082) |
 | Confidential Payout — Alice | Opaque `$5,500` UltraHonk transfer (`90.88M` CPU) | [`d5f12301…907f51`](https://stellar.expert/explorer/testnet/tx/d5f12301d5bb7b5ab1ee818c9c15d360d953e21152ab44078a5e7f8d11907f51) |
 | Confidential Payout — Bob | Opaque `$4,000` UltraHonk transfer (`90.86M` CPU) | [`e59c24ab…5857d7`](https://stellar.expert/explorer/testnet/tx/e59c24ab5e05497bcadf73b32f02de51ffb108723fad4856e58d643d935857d7) |

@@ -97,5 +97,30 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("@stellar/stellar-sdk") || id.includes("@stellar/js-xdr")) {
+            return "vendor-stellar";
+          }
+          if (id.includes("@noir-lang/") || id.includes("@aztec/")) {
+            return "vendor-noir";
+          }
+          if (id.includes("smart-account-kit") || id.includes("@simplewebauthn/")) {
+            return "vendor-passkey";
+          }
+          if (
+            id.includes("@radix-ui/") ||
+            id.includes("@phosphor-icons/") ||
+            id.includes("cmdk") ||
+            id.includes("sonner")
+          ) {
+            return "vendor-ui";
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

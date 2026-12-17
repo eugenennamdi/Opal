@@ -282,6 +282,67 @@ fn unauthorized_shield_is_rejected() {
     OpalTreasuryVaultClient::new(&env, &vault_id).shield_to_payroll(&100, &vec![&env]);
 }
 
+#[test]
+#[should_panic]
+fn unauthorized_create_invoice_is_rejected() {
+    let env = Env::default();
+    let token_admin = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(token_admin);
+    let token_id = sac.address();
+    let admin = Address::generate(&env);
+    let treasury = Address::generate(&env);
+    let conf_id = env.register(MockConfidentialToken, (&token_id,));
+    let vault_id = env.register(OpalTreasuryVault, (&admin, &treasury, &token_id, &conf_id));
+
+    OpalTreasuryVaultClient::new(&env, &vault_id).create_invoice(
+        &1,
+        &500,
+        &0,
+        &BytesN::from_array(&env, &[1; 32]),
+    );
+}
+
+#[test]
+fn withdraw_public_and_double_cancel_guards_hold() {
+    let f = Fixture::setup(2_000);
+    f.vault().create_invoice(&55, &1_000, &0, &f.memo(5));
+
+    // Double cancellation fails cleanly with InvoiceCancelled
+    f.vault().cancel_invoice(&55);
+    assert_eq!(
+        f.vault().try_cancel_invoice(&55),
+        Err(Ok(VaultError::InvoiceCancelled))
+    );
+
+    // Fund vault via raw CAP-84 W... transfer
+    f.sac().transfer(&f.customer, &f.muxed(56), &1_500);
+    let dest = Address::generate(&f.env);
+
+    // Zero/negative and over-balance public withdrawals rejected without mutating state
+    assert_eq!(
+        f.vault().try_withdraw_public(&dest, &0),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+    assert_eq!(
+        f.vault().try_withdraw_public(&dest, &1_501),
+        Err(Ok(VaultError::InsufficientVaultBalance))
+    );
+
+    // Paused vault blocks public withdrawal too
+    f.vault().set_paused(&true);
+    assert_eq!(
+        f.vault().try_withdraw_public(&dest, &500),
+        Err(Ok(VaultError::Paused))
+    );
+    f.vault().set_paused(&false);
+
+    // Valid withdrawal updates balance and stats accurately
+    let rem = f.vault().withdraw_public(&dest, &1_000);
+    assert_eq!(rem, 500);
+    assert_eq!(f.sac().balance(&dest), 1_000);
+    assert_eq!(f.vault().stats().total_public_withdrawn, 1_000);
+}
+
 // ---------------------------------------------------------------------------
 // Property-Based Fuzzing (`proptest`) — Core Treasury Invariants
 // ---------------------------------------------------------------------------

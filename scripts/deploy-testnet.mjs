@@ -323,6 +323,9 @@ if (!cp.seeded.invoices) {
   await vault.createInvoice({ invoiceId: 1001, expectedAmount: parseUsdc(3500), dueAt, memo: "Q4 API Platform Retainer — Northstar Corp", signer: companyOpalSigner });
   await vault.createInvoice({ invoiceId: 1002, expectedAmount: parseUsdc(6500), dueAt, memo: "Enterprise Settlement Integration — Northstar Corp", signer: companyOpalSigner });
   await vault.createInvoice({ invoiceId: 1003, expectedAmount: parseUsdc(5000), dueAt, memo: "Dedicated Node SLA (Dec 2026) — Northstar Corp", signer: companyOpalSigner });
+  // Seed one live unpaid invoice (#1004) so judges can immediately test Raw W-SAC or Hosted Checkout!
+  const openDueAt = Math.floor(Date.now() / 1000) + 86400 * 14;
+  await vault.createInvoice({ invoiceId: 1004, expectedAmount: parseUsdc(2400), dueAt: openDueAt, memo: "Q1 Security & Compliance Retainer — Northstar Corp", signer: companyOpalSigner });
 
   // #1001 paid via RAW universal SAC transfer directly to CAP-84 W-address!
   const r1 = await vault.payInvoiceRawSac({ invoiceId: 1001, amount: parseUsdc(3500), signer: customerOpalSigner });

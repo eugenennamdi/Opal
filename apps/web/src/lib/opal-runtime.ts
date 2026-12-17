@@ -104,6 +104,7 @@ const SEED_MEMOS: Record<string, string> = {
   "1001": "Q4 API Platform Retainer — Northstar Corp",
   "1002": "Enterprise Settlement Integration — Northstar Corp",
   "1003": "Dedicated Node SLA (Dec 2026) — Northstar Corp",
+  "1004": "Q1 Security & Compliance Retainer — Northstar Corp",
 };
 
 const MEMO_STORAGE_KEY = "opal:invoice-memos:v1";
@@ -452,6 +453,15 @@ export class OpalRuntime {
     };
   }
 
+  async cancelInvoice(params: { invoiceId: bigint; onProgress?: ProgressCallback }) {
+    await this.init();
+    params.onProgress?.(`Cancelling invoice #${params.invoiceId.toString()} on OpalTreasuryVault…`);
+    return this.vault.cancelInvoice({
+      invoiceId: params.invoiceId,
+      signer: this.companySigner,
+    });
+  }
+
   async payInvoice(params: {
     invoiceId: bigint;
     amountUsdc: string;
@@ -677,6 +687,59 @@ export class OpalRuntime {
       client: this.chainClient,
       bundle: artifact.bundle,
       request: artifact.request,
+      keys,
+      prover,
+      pinnedVk: vkPin.pinnedVk,
+    });
+    const verifyMs = Math.round(performance.now() - t0);
+    return {
+      amount: result.amount,
+      verifyMs,
+      eventTxHash: result.event.txHash,
+      ledger: result.event.ledger,
+      steps: result.steps,
+    };
+  }
+
+  /**
+   * Independent third-party verification of any pasted Opal Proof of Income JSON
+   * bundle directly against live Stellar Protocol 30 Testnet state and pinned VK.
+   */
+  async verifyProofBundleJson(rawJson: string): Promise<{
+    amount: bigint;
+    verifyMs: number;
+    eventTxHash: string;
+    ledger: number;
+    steps: string[];
+  }> {
+    let parsed: {
+      request?: DisclosureRequest;
+      bundle?: DisclosureBundle;
+      verifierSecretHex?: string;
+    };
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new Error("Invalid JSON — paste a complete Opal Proof of Income JSON bundle.");
+    }
+    if (!parsed?.request || !parsed?.bundle || typeof parsed.verifierSecretHex !== "string") {
+      throw new Error(
+        "Missing required proof fields (expected { request, bundle, verifierSecretHex }).",
+      );
+    }
+    const cleanSecret = parsed.verifierSecretHex.trim().replace(/^0x/i, "");
+    if (!/^[0-9a-f]{64}$/i.test(cleanSecret)) {
+      throw new Error("Invalid verifierSecretHex — expected 64-character hex scalar.");
+    }
+    await this.init();
+    const prover = await getBrowserProver("disclose_recipient");
+    const vkPin = await getDiscloseRecipientVkPin();
+    const t0 = performance.now();
+    const keys = recipientKeysFromSecret(BigInt("0x" + cleanSecret));
+    const result = await verifyDisclosure({
+      client: this.chainClient,
+      bundle: parsed.bundle,
+      request: parsed.request,
       keys,
       prover,
       pinnedVk: vkPin.pinnedVk,

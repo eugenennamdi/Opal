@@ -34,6 +34,7 @@
     "build:contracts": "stellar contract build --manifest-path contracts/opal-treasury-vault/Cargo.toml",
     "archive:contract": "stellar contract build archive --dry-run",
     "build:sdk": "npm --workspace @opal/sdk run build",
+    "test:sdk": "npm run build:sdk && npm --workspace @opal/sdk test",
     "copy:assets": "node scripts/copy-wasm-assets.mjs",
     "deploy:testnet": "node scripts/deploy-testnet.mjs",
     "verify": "npm run build:sdk && node scripts/verify.mjs",

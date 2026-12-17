@@ -1,14 +1,24 @@
 import React, { useMemo, useState } from "react";
-import { ArrowUpRight, CheckCircle } from "@phosphor-icons/react";
+import { ArrowRight, ArrowUpRight, CheckCircle } from "@phosphor-icons/react";
 import { encodeInvoiceAddress, formatUsdc, parseUsdc } from "@opal/sdk";
 import { isVerificationDeposit, type WorkspaceSnapshot } from "../lib/opal-runtime";
 import { Button, CopyChip, FieldLabel, Input, Tag } from "./ui/primitives";
+
+function formatDueCountdown(dueAt: number): string | null {
+  if (!dueAt || dueAt <= 0) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const diffSec = dueAt - nowSec;
+  if (diffSec <= 0) return "Past due";
+  const days = Math.ceil(diffSec / 86400);
+  return days <= 1 ? "Due today" : `Due in ${days}d`;
+}
 
 export function CustomerView({
   snapshot,
   busy,
   inspectorMode,
   onPayInvoice,
+  onCreateNewInvoice,
 }: {
   snapshot: WorkspaceSnapshot;
   busy: boolean;
@@ -18,6 +28,7 @@ export function CustomerView({
     amountUsdc: string;
     rail: "raw_sac" | "hosted";
   }) => Promise<void>;
+  onCreateNewInvoice: () => void;
 }) {
   const [adHocId, setAdHocId] = useState("9042");
   const [adHocAmount, setAdHocAmount] = useState("1500");
@@ -71,16 +82,22 @@ export function CustomerView({
         </div>
 
         {openInvoices.length === 0 ? (
-          <div className="px-6 py-9 text-center text-xs text-[#7A7974]">
-            All issued invoices are paid. Create a new invoice in{" "}
-            <span className="font-medium text-[#141413]">Overview</span>, or test sending a direct
-            deposit to any invoice number below.
+          <div className="flex flex-col items-center justify-center gap-3 px-6 py-9 text-center text-xs text-[#7A7974]">
+            <p className="max-w-[52ch]">
+              All issued invoices are paid. Issue a fresh client invoice in Opal Treasury, or send a
+              direct deposit to any invoice number below.
+            </p>
+            <Button type="button" variant="secondary" size="sm" onClick={onCreateNewInvoice}>
+              Create new client invoice
+              <ArrowRight size={12} weight="bold" />
+            </Button>
           </div>
         ) : (
           <div className="divide-y divide-[#141413]/[0.06]">
             {openInvoices.map((inv) => {
               const remaining = inv.expectedAmount - inv.effectivePaidAmount;
               const remainingStr = (Number(remaining) / 1e7).toFixed(2);
+              const dueLabel = formatDueCountdown(inv.dueAt);
               return (
                 <div
                   key={inv.id.toString()}
@@ -98,12 +115,18 @@ export function CustomerView({
                         Due {formatUsdc(remaining)}
                       </Tag>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-2 text-[11px] text-[#7A7974]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#7A7974]">
                       <span>Unique deposit address</span>
                       <CopyChip
                         value={inv.muxedAddress}
                         display={`${inv.muxedAddress.slice(0, 12)}…${inv.muxedAddress.slice(-8)}`}
                       />
+                      {dueLabel && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono text-[#9A5B13]">{dueLabel}</span>
+                        </>
+                      )}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
