@@ -551,7 +551,7 @@ export function AuditorView({
                 </div>
                 <div className="border-t border-[#141413]/[0.06] pt-2.5">
                   <span className="block text-[10px] uppercase text-[#8A8983]">
-                    v_aud_s (Accountant view channel)
+                    v_aud_s (Auditor view channel)
                   </span>
                   {liveInspectedRow.publicView.auditorCipherHex}
                 </div>

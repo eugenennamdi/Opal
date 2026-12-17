@@ -22,11 +22,11 @@ import {
 } from "./ui/primitives";
 import { cn } from "../lib/utils";
 
-type PreviewMode = "public" | "accountant";
+type PreviewMode = "public" | "auditor";
 
 const PREVIEW_MODES: readonly SegmentOption<PreviewMode>[] = [
   { id: "public", label: "Public ledger", icon: <EyeSlash size={13} weight="bold" /> },
-  { id: "accountant", label: "Auditor view", icon: <Eye size={13} weight="bold" /> },
+  { id: "auditor", label: "Auditor view", icon: <Eye size={13} weight="bold" /> },
 ];
 
 export function LandingView({
@@ -51,7 +51,7 @@ export function LandingView({
     if (toggling) return;
     setToggling(true);
     try {
-      await onToggleAuditorPreview(mode === "accountant");
+      await onToggleAuditorPreview(mode === "auditor");
     } finally {
       setToggling(false);
     }
@@ -188,7 +188,7 @@ export function LandingView({
                 <SegmentedControl
                   ariaLabel="Toggle public ledger vs auditor view"
                   options={PREVIEW_MODES}
-                  value={auditorUnlocked ? "accountant" : "public"}
+                  value={auditorUnlocked ? "auditor" : "public"}
                   onChange={(m) => void handlePreviewToggle(m)}
                   variant="ink"
                 />
@@ -280,7 +280,7 @@ export function LandingView({
                   <button
                     type="button"
                     disabled={toggling || loading}
-                    onClick={() => void handlePreviewToggle("accountant")}
+                    onClick={() => void handlePreviewToggle("auditor")}
                     className="opal-press inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#141413] underline decoration-[#141413]/30 underline-offset-4 hover:decoration-[#141413]"
                   >
                     <Eye size={13} weight="bold" />

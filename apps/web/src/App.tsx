@@ -64,7 +64,7 @@ function readInitialRoute(): { view: "landing" | "workspace"; tab: RoleTab } {
 function hashForTab(tab: RoleTab): string {
   if (tab === "customer") return "#/invoices";
   if (tab === "employee") return "#/payroll";
-  if (tab === "auditor") return "#/accountant";
+  if (tab === "auditor") return "#/auditor";
   return "#/overview";
 }
 

@@ -126,7 +126,7 @@ export function TreasuryFlowBar({
             </span>
           </div>
           <p className="mt-1 text-[11.5px] text-[#52514D] group-hover:text-[#141413]">
-            Hidden publicly · View as accountant
+            Opaque publicly · Open Auditor View
           </p>
         </button>
       </div>

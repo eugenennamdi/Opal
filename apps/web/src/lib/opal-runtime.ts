@@ -264,7 +264,7 @@ export class OpalRuntime {
 
   /**
    * Instant in-memory Grumpkin decryption (< 90ms, zero network round-trips) for
-   * toggling between Public Blockchain View and Accountant View on live Testnet events.
+   * toggling between Public Ledger View and Opal Auditor View on live Testnet events.
    */
   applyAuditorKey(snapshot: WorkspaceSnapshot, auditorViewKeyHex?: string): WorkspaceSnapshot {
     const auditorSk = this.parseAuditorKey(auditorViewKeyHex);
