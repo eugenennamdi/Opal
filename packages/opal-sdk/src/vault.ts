@@ -1,5 +1,5 @@
 /**
- * Typed client for the Protocol 30 `VireTreasuryVault` Soroban contract.
+ * Typed client for the Protocol 30 `OpalTreasuryVault` Soroban contract.
  */
 import {
   Account,
@@ -14,7 +14,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { encodeInvoiceAddress } from "./muxed.js";
 import { cursorLedger } from "./confidential-core/chain/events.js";
-import type { TxExecutionMetrics, VireSigner, VireTransport } from "./transport.js";
+import type { TxExecutionMetrics, OpalSigner, OpalTransport } from "./transport.js";
 
 const NULL_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
@@ -91,13 +91,13 @@ export async function hashInvoiceMemo(memo: string): Promise<Uint8Array> {
   return new Uint8Array(digest);
 }
 
-export class VireVaultClient {
-  readonly transport: VireTransport;
+export class OpalVaultClient {
+  readonly transport: OpalTransport;
   readonly vaultId: string;
   readonly underlyingSac: string;
 
   constructor(params: {
-    transport: VireTransport;
+    transport: OpalTransport;
     vaultId: string;
     underlyingSac: string;
   }) {
@@ -209,7 +209,7 @@ export class VireVaultClient {
     expectedAmount: bigint;
     dueAt?: number;
     memo: string;
-    signer: VireSigner;
+    signer: OpalSigner;
   }): Promise<TxExecutionMetrics> {
     const memoHash = await hashInvoiceMemo(params.memo);
     return this.transport.invokeContract({
@@ -226,13 +226,13 @@ export class VireVaultClient {
   }
 
   /**
-   * Hosted checkout payment via `VireTreasuryVault.pay_invoice(from, W_addr, amount)`.
+   * Hosted checkout payment via `OpalTreasuryVault.pay_invoice(from, W_addr, amount)`.
    * Enforces expiry, cancellation, and no-overpayment on-chain AND emits SAC `to_muxed_id`.
    */
   async payInvoiceHosted(params: {
     invoiceId: bigint | number;
     amount: bigint;
-    signer: VireSigner;
+    signer: OpalSigner;
   }): Promise<TxExecutionMetrics> {
     const wAddr = this.invoiceAddress(params.invoiceId);
     return this.transport.invokeContract({
@@ -254,7 +254,7 @@ export class VireVaultClient {
   async payInvoiceRawSac(params: {
     invoiceId: bigint | number;
     amount: bigint;
-    signer: VireSigner;
+    signer: OpalSigner;
   }): Promise<TxExecutionMetrics> {
     const wAddr = this.invoiceAddress(params.invoiceId);
     return this.transport.invokeContract({
@@ -277,7 +277,7 @@ export class VireVaultClient {
   async shieldToPayroll(params: {
     amount: bigint;
     invoiceIds: Array<bigint | number>;
-    signer: VireSigner;
+    signer: OpalSigner;
   }): Promise<TxExecutionMetrics> {
     const idsVec = xdr.ScVal.scvVec(
       params.invoiceIds.map((id) => nativeToScVal(BigInt(id), { type: "u64" })),
@@ -293,7 +293,7 @@ export class VireVaultClient {
   async withdrawPublic(params: {
     to: string;
     amount: bigint;
-    signer: VireSigner;
+    signer: OpalSigner;
   }): Promise<TxExecutionMetrics> {
     return this.transport.invokeContract({
       contractId: this.vaultId,
@@ -306,7 +306,7 @@ export class VireVaultClient {
     });
   }
 
-  async setPaused(paused: boolean, signer: VireSigner): Promise<TxExecutionMetrics> {
+  async setPaused(paused: boolean, signer: OpalSigner): Promise<TxExecutionMetrics> {
     return this.transport.invokeContract({
       contractId: this.vaultId,
       method: "set_paused",

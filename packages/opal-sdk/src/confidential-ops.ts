@@ -1,5 +1,5 @@
 /**
- * High-level Confidential Token operations routed through `VireTransport`
+ * High-level Confidential Token operations routed through `OpalTransport`
  * (supporting both gasless OpenZeppelin Relayer Channels — including WebAuthn
  * Passkey Smart Accounts — and zero-key direct RPC fallback).
  */
@@ -12,12 +12,12 @@ import {
 import type { RegisterWitness } from "./confidential-core/witness/register.js";
 import type { TransferWitness } from "./confidential-core/witness/transfer.js";
 import type { WithdrawWitness } from "./confidential-core/witness/withdraw.js";
-import type { TxExecutionMetrics, VireSigner, VireTransport } from "./transport.js";
+import type { TxExecutionMetrics, OpalSigner, OpalTransport } from "./transport.js";
 
 export interface ConfidentialOpBase {
-  transport: VireTransport;
+  transport: OpalTransport;
   tokenContractId: string;
-  signer: VireSigner;
+  signer: OpalSigner;
   simulationSource?: string;
   preferRelayer?: boolean;
 }

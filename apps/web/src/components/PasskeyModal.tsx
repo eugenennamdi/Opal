@@ -4,7 +4,7 @@ import {
   connectPasskeySmartAccount,
   createPasskeySmartAccount,
   type ConnectedPasskeyWallet,
-} from "@vire/sdk";
+} from "@opal/sdk";
 import {
   Button,
   CopyChip,
@@ -30,7 +30,7 @@ export function PasskeyModal({
   onConnected: (wallet: ConnectedPasskeyWallet) => void;
   onDisconnect: () => void;
 }) {
-  const [label, setLabel] = useState("finance@meridian.studio");
+  const [label, setLabel] = useState("finance@opal.studio");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +38,7 @@ export function PasskeyModal({
     setBusy(true);
     setError(null);
     try {
-      const wallet = await createPasskeySmartAccount(label.trim() || "vire-user");
+      const wallet = await createPasskeySmartAccount(label.trim() || "opal-user");
       onConnected(wallet);
     } catch (err) {
       setError(String((err as Error)?.message ?? err));
@@ -73,18 +73,18 @@ export function PasskeyModal({
         </div>
 
         <div className="mt-5 space-y-4">
-          <div className="vire-surface-subtle p-4">
+          <div className="opal-surface-subtle p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-medium text-[#141413]">
-                Interactive Testnet Sandbox
+                Opal Interactive Testnet Sandbox
               </span>
               <Tag tone="emerald" dot>
                 {connectedWallet ? "Available" : "Active"}
               </Tag>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-[#52514D]">
-              Pre-funded Meridian Labs accounts for the business owner, client, three team members,
-              and accountant—running real live Stellar Testnet proofs with zero setup.
+              Pre-funded accounts for Opal Treasury, client checkout, three team members, and the
+              read-only auditor—running real live Stellar Testnet proofs with zero setup.
             </p>
           </div>
 

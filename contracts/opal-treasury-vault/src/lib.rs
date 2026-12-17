@@ -1,6 +1,6 @@
 #![no_std]
 
-//! # VireTreasuryVault (Protocol 30 / `soroban-sdk 30.0.0`)
+//! # OpalTreasuryVault (Protocol 30 / `soroban-sdk 30.0.0`)
 //!
 //! Single-contract business treasury that unifies:
 //! 1. **Public, zero-friction customer invoicing via Protocol 30 CAP-84 muxed
@@ -159,10 +159,10 @@ pub struct TreasuryRotated {
 }
 
 #[contract]
-pub struct VireTreasuryVault;
+pub struct OpalTreasuryVault;
 
 #[contractimpl]
-impl VireTreasuryVault {
+impl OpalTreasuryVault {
     /// Initializes the single company treasury vault bound to its underlying
     /// SEP-41/SAC token and OpenZeppelin Confidential Token contract.
     pub fn __constructor(

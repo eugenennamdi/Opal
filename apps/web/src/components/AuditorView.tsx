@@ -9,8 +9,8 @@ import {
   Key,
   ShieldCheck,
 } from "@phosphor-icons/react";
-import { STELLAR_TESTNET, formatUsdc } from "@vire/sdk";
-import type { WorkspaceSnapshot } from "../lib/vire-runtime";
+import { STELLAR_TESTNET, formatUsdc } from "@opal/sdk";
+import type { WorkspaceSnapshot } from "../lib/opal-runtime";
 import {
   Button,
   CopyChip,
@@ -28,8 +28,8 @@ type PayrollRow = WorkspaceSnapshot["report"]["payrollEntries"][number];
 type VisibilityMode = "public" | "auditor";
 
 const VISIBILITY_MODES: readonly SegmentOption<VisibilityMode>[] = [
-  { id: "public", label: "Public chain", icon: <EyeSlash size={13} weight="bold" /> },
-  { id: "auditor", label: "Accountant view", icon: <Eye size={13} weight="bold" /> },
+  { id: "public", label: "Public ledger", icon: <EyeSlash size={13} weight="bold" /> },
+  { id: "auditor", label: "Auditor view", icon: <Eye size={13} weight="bold" /> },
 ];
 
 export function AuditorView({
@@ -95,22 +95,22 @@ export function AuditorView({
   };
 
   return (
-    <div className="vire-stagger space-y-7">
-      {/* Header + Plain-English Public vs. Accountant Switch */}
+    <div className="opal-stagger space-y-7">
+      {/* Header + Plain-English Opal X-Ray Switch */}
       <div className="flex flex-col gap-4 border-b border-[#141413]/[0.07] pb-6 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-medium text-[#7A7974]">
-            Accountant &amp; Audit Access
+            Opal X-Ray Ledger &amp; Auditor View
             {inspectorMode ? ` · Read-only auditor_id = ${snapshot.deployment.auditorId}` : ""}
           </p>
           <h1 className="font-editorial mt-1.5 text-[32px] font-normal text-[#141413] sm:text-[36px]">
-            Public ledger vs. accountant view.
+            Public ledger vs. Opal Auditor View.
           </h1>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <SegmentedControl
-            ariaLabel="Public vs Accountant ledger view"
+            ariaLabel="Public ledger vs Opal Auditor View"
             options={VISIBILITY_MODES}
             value={unlocked ? "auditor" : "public"}
             onChange={(m) => void handleModeChange(m)}
@@ -124,16 +124,16 @@ export function AuditorView({
       </div>
 
       {/* Clear Human Status Strip + Collapsible Manual Key Input */}
-      <section className="vire-surface overflow-hidden">
+      <section className="opal-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <Tag tone={unlocked ? "emerald" : "crimson"} dot>
-              {unlocked ? "Accountant access · View-only" : "Public blockchain view"}
+              {unlocked ? "Opal Auditor View · Read-only" : "Opaque on public ledger"}
             </Tag>
             <span className="text-xs text-[#52514D]">
               {unlocked
-                ? "Your accountant can verify every dollar paid with zero ability to move or spend company funds."
-                : "Competitors and coworkers see that a payout happened, but every salary amount stays hidden."}
+                ? "Your auditor can verify every dollar paid with zero ability to move or spend company funds."
+                : "Competitors and coworkers see that a payout happened, while every salary amount stays opaque."}
             </span>
           </div>
 
@@ -158,13 +158,13 @@ export function AuditorView({
         {showManualKey && (
           <form
             onSubmit={handleApplyManual}
-            className="vire-enter flex flex-wrap items-center gap-2 border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-5 py-3.5"
+            className="opal-enter flex flex-wrap items-center gap-2 border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-5 py-3.5"
           >
             <Input
               type="text"
               value={draftKey}
               onChange={(e) => setDraftKey(e.target.value)}
-              placeholder="Paste 64-character read-only Accountant View Key…"
+              placeholder="Paste 64-character read-only Opal Auditor View Key…"
               className="flex-1 font-mono text-xs"
             />
             <Button
@@ -183,7 +183,7 @@ export function AuditorView({
       </section>
 
       {/* Unified 4-Column Business Reconciliation Strip */}
-      <section className="vire-surface overflow-hidden">
+      <section className="opal-surface overflow-hidden">
         <div className="grid grid-cols-1 divide-y divide-[#141413]/[0.07] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
           <div className="p-5">
             <p className="text-xs font-medium text-[#7A7974]">Collected from clients</p>
@@ -241,12 +241,12 @@ export function AuditorView({
       </section>
 
       {/* Payroll Ledger Table (Plain English by default; full ciphertexts in Inspector Mode or drawer) */}
-      <section className="vire-surface overflow-hidden">
+      <section className="opal-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/[0.07] px-6 py-4">
           <div>
             <div className="flex items-baseline gap-2">
               <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
-                Team payroll &amp; payout ledger
+                Opal X-Ray Ledger · Team payroll
               </h2>
               <span className="font-mono text-xs text-[#7A7974]">
                 {snapshot.report.payrollEntries.length}
@@ -255,7 +255,7 @@ export function AuditorView({
             <p className="mt-0.5 text-xs text-[#7A7974]">
               {unlocked
                 ? "Showing exact decrypted salaries reconciled from Stellar. Click any row to inspect the cryptographic proof."
-                : "Public blockchain view: click Unlock Accountant View to see exact salaries with a read-only view key."}
+                : "Public ledger view: unlock with the Opal Auditor View Key to reveal exact salaries without spend access."}
             </p>
           </div>
           {!unlocked && (
@@ -267,7 +267,7 @@ export function AuditorView({
               onClick={() => void handleModeChange("auditor")}
             >
               <Eye size={14} weight="bold" />
-              {loading ? "Unlocking…" : "Unlock Accountant View"}
+              {loading ? "Unlocking…" : "Unlock Auditor View"}
             </Button>
           )}
         </div>
@@ -282,7 +282,7 @@ export function AuditorView({
                   {inspectorMode ? "On-chain ciphertext (Stellar Expert)" : "Privacy status"}
                 </th>
                 <th className="px-6 py-3 text-right font-medium">
-                  {unlocked ? "Accountant view" : "Public view"}
+                  {unlocked ? "Auditor view" : "Public view"}
                 </th>
                 <th className="w-8 pr-4" aria-label="Inspect" />
               </tr>
@@ -379,7 +379,7 @@ export function AuditorView({
 
       {/* Supporting Accounting Anchors */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="vire-surface overflow-hidden">
+        <section className="opal-surface overflow-hidden">
           <div className="flex items-baseline justify-between border-b border-[#141413]/[0.07] px-5 py-3.5">
             <h3 className="text-[13px] font-semibold text-[#141413]">Client invoice deposits</h3>
             <span className="font-mono text-xs text-[#7A7974]">
@@ -409,7 +409,7 @@ export function AuditorView({
           </div>
         </section>
 
-        <section className="vire-surface overflow-hidden">
+        <section className="opal-surface overflow-hidden">
           <div className="flex items-baseline justify-between border-b border-[#141413]/[0.07] px-5 py-3.5">
             <h3 className="text-[13px] font-semibold text-[#141413]">Payroll funding batches</h3>
             <span className="font-mono text-xs text-[#7A7974]">
@@ -562,7 +562,7 @@ export function AuditorView({
               href={`${STELLAR_TESTNET.explorerBaseUrl}/tx/${liveInspectedRow.txHash}`}
               target="_blank"
               rel="noreferrer"
-              className="vire-press flex items-center justify-between rounded-[9px] bg-[#141413] px-4 py-2.5 text-xs font-medium text-[#F8F8F6] hover:bg-[#272724]"
+              className="opal-press flex items-center justify-between rounded-[9px] bg-[#141413] px-4 py-2.5 text-xs font-medium text-[#F8F8F6] hover:bg-[#272724]"
             >
               <span className="font-mono">
                 {liveInspectedRow.txHash.slice(0, 12)}…{liveInspectedRow.txHash.slice(-10)}

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Deploys the production Vire Protocol 30 Testnet contract suite:
- *   1. Dedicated `vUSDC` (Testnet USDC) Classic Asset + Stellar Asset Contract (SAC)
- *   2. Fresh OpenZeppelin Confidential `AllowlistPolicy` + `CompliantToken` wrapping `vUSDC`
+ * Deploys the production Opal Protocol 30 Testnet contract suite:
+ *   1. Dedicated `oUSDC` (Testnet USDC) Classic Asset + Stellar Asset Contract (SAC)
+ *   2. Fresh OpenZeppelin Confidential `AllowlistPolicy` + `CompliantToken` wrapping `oUSDC`
  *      (wired to our shared Protocol 30 Testnet Verifier + Auditor + Factory registries)
- *   3. Production `VireTreasuryVault` (`soroban-sdk 30.0.0`, CAP-84 `W...` muxed invoicing)
+ *   3. Production `OpalTreasuryVault` (`soroban-sdk 30.0.0`, CAP-84 `W...` muxed invoicing)
  *   4. Interactive Testnet Sandbox actors (Company, Customer, Alice, Bob, Charlie) + Auditor
  *   5. Seeds the canonical pooled-invoicing -> lump-sum shield -> split confidential payroll story
  *      with REAL UltraHonk proofs verified on-chain!
@@ -17,7 +17,6 @@ import { fileURLToPath } from "node:url";
 import {
   Address,
   Asset,
-  Contract,
   Keypair,
   Operation,
   nativeToScVal,
@@ -27,9 +26,9 @@ import {
   ChainClient,
   CircuitProver,
   H,
+  OpalTransport,
+  OpalVaultClient,
   STELLAR_TESTNET,
-  VireTransport,
-  VireVaultClient,
   addressToField,
   allowUser,
   auditTransfer,
@@ -42,23 +41,23 @@ import {
   invokeConfidentialMerge,
   invokeConfidentialRegister,
   invokeConfidentialTransfer,
+  keypairOpalSigner,
   keypairSigner,
-  keypairVireSigner,
   loadCircuit,
   parseUsdc,
   pointToBytes,
   randomScalar,
   scalarMul,
   withRpcRetry,
-} from "../packages/vire-sdk/dist/node.js";
+} from "../packages/opal-sdk/dist/node.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const VAULT_WASM_PATH = join(
   ROOT,
-  "contracts/vire-vault/target/wasm32v1-none/release/vire_vault.wasm",
+  "contracts/opal-treasury-vault/target/wasm32v1-none/release/opal_treasury_vault.wasm",
 );
-const DEPLOY_OUT = join(ROOT, "packages/vire-sdk/src/deployment.testnet.json");
-const CHECKPOINT_PATH = join(ROOT, ".vire-deploy-checkpoint.json");
+const DEPLOY_OUT = join(ROOT, "packages/opal-sdk/src/deployment.testnet.json");
+const CHECKPOINT_PATH = join(ROOT, ".opal-deploy-checkpoint.json");
 
 // Shared Protocol 30 Testnet OpenZeppelin registries (deployed from OpenZeppelin/stellar-contracts@a3725b84,
 // soroban-sdk 30.0.0, with all 6 UltraHonk VKs already registered).
@@ -70,7 +69,7 @@ const SHARED_REGISTRIES = {
 };
 
 const { rpcUrl, networkPassphrase, friendbotUrl } = STELLAR_TESTNET;
-const transport = new VireTransport({ rpcUrl, networkPassphrase });
+const transport = new OpalTransport({ rpcUrl, networkPassphrase });
 
 let cp = existsSync(CHECKPOINT_PATH)
   ? JSON.parse(readFileSync(CHECKPOINT_PATH, "utf8"))
@@ -87,7 +86,7 @@ async function ensureKp(name) {
   return kp;
 }
 
-console.log("🚀 Deploying Vire Production Suite on Stellar Protocol 30 Testnet...\n");
+console.log("🚀 Deploying Opal Production Suite on Stellar Protocol 30 Testnet...\n");
 
 const regAdmin = Keypair.fromSecret(SHARED_REGISTRIES.registryAdminSecret);
 const issuer = await ensureKp("issuer");
@@ -97,21 +96,21 @@ const alice = await ensureKp("alice");
 const bob = await ensureKp("bob");
 const charlie = await ensureKp("charlie");
 
-// 1. Deploy dedicated vUSDC Classic Asset + SAC (7 decimals)
-const vUsdcAsset = new Asset("vUSDC", issuer.publicKey());
-const vUsdcSac = vUsdcAsset.contractId(networkPassphrase);
+// 1. Deploy dedicated oUSDC Classic Asset + SAC (7 decimals)
+const oUsdcAsset = new Asset("oUSDC", issuer.publicKey());
+const oUsdcSac = oUsdcAsset.contractId(networkPassphrase);
 if (!cp.contracts.underlyingSac) {
   await transport.submitOperation(
     issuer,
-    Operation.createStellarAssetContract({ asset: vUsdcAsset }),
-    "deploy:vUSDC_SAC",
+    Operation.createStellarAssetContract({ asset: oUsdcAsset }),
+    "deploy:oUSDC_SAC",
   );
-  cp.contracts.underlyingSac = vUsdcSac;
+  cp.contracts.underlyingSac = oUsdcSac;
   save();
-  console.log(`  ✓ deployed vUSDC SAC: ${vUsdcSac}`);
+  console.log(`  ✓ deployed oUSDC SAC: ${oUsdcSac}`);
 }
 
-// Open vUSDC trustlines for classic G-accounts & mint Testnet vUSDC to Customer ($100,000) & Company ($25,000)
+// Open oUSDC trustlines for classic G-accounts & mint Testnet oUSDC to Customer ($100,000) & Company ($25,000)
 if (!cp.seeded.trustlinesAndMint) {
   for (const [label, kp] of [
     ["company", company],
@@ -122,35 +121,34 @@ if (!cp.seeded.trustlinesAndMint) {
   ]) {
     await transport.submitOperation(
       kp,
-      Operation.changeTrust({ asset: vUsdcAsset }),
+      Operation.changeTrust({ asset: oUsdcAsset }),
       `changeTrust:${label}`,
     );
   }
-  const sacContract = new Contract(vUsdcSac);
-  const issuerSigner = keypairVireSigner(issuer.secret(), networkPassphrase);
+  const issuerSigner = keypairOpalSigner(issuer.secret(), networkPassphrase);
   await transport.invokeContract({
-    contractId: vUsdcSac,
+    contractId: oUsdcSac,
     method: "mint",
     args: [new Address(customer.publicKey()).toScVal(), nativeToScVal(parseUsdc(100_000), { type: "i128" })],
     signer: issuerSigner,
   });
   await transport.invokeContract({
-    contractId: vUsdcSac,
+    contractId: oUsdcSac,
     method: "mint",
     args: [new Address(company.publicKey()).toScVal(), nativeToScVal(parseUsdc(25_000), { type: "i128" })],
     signer: issuerSigner,
   });
   cp.seeded.trustlinesAndMint = true;
   save();
-  console.log("  ✓ opened vUSDC trustlines & minted $100,000 vUSDC to Customer + $25,000 to Company");
+  console.log("  ✓ opened oUSDC trustlines & minted $100,000 oUSDC to Customer + $25,000 to Company");
 }
 
-// 2. Register dedicated Vire Auditor Key (auditor_id = 7) on shared Auditor Registry
-const AUDITOR_ID = 7;
+// 2. Register dedicated Opal Auditor Key (auditor_id = 8) on shared Auditor Registry
+const AUDITOR_ID = 8;
 if (!cp.auditorSkHex) {
   const audSk = randomScalar();
   const audPub = scalarMul(audSk, H);
-  const regAdminSigner = keypairVireSigner(regAdmin.secret(), networkPassphrase);
+  const regAdminSigner = keypairOpalSigner(regAdmin.secret(), networkPassphrase);
   await transport.invokeContract({
     contractId: SHARED_REGISTRIES.auditor,
     method: "register_key",
@@ -164,18 +162,18 @@ if (!cp.auditorSkHex) {
   cp.auditorSkHex = audSk.toString(16).padStart(64, "0");
   cp.auditorPubHex = Buffer.from(pointToBytes(audPub)).toString("hex");
   save();
-  console.log(`  ✓ registered Vire Auditor View Key (auditor_id=${AUDITOR_ID})`);
+  console.log(`  ✓ registered Opal Auditor View Key (auditor_id=${AUDITOR_ID})`);
 }
 const auditorSk = BigInt("0x" + cp.auditorSkHex);
 const auditorPub = scalarMul(auditorSk, H);
 
-// 3. Deploy Vire AllowlistPolicy + CompliantToken (wrapping vUSDC SAC, sac_passthrough: false)
+// 3. Deploy Opal AllowlistPolicy + CompliantToken (wrapping oUSDC SAC, sac_passthrough: false)
 const companyChainSigner = keypairSigner(company.secret(), networkPassphrase);
-const companyVireSigner = keypairVireSigner(company.secret(), networkPassphrase);
-const customerVireSigner = keypairVireSigner(customer.secret(), networkPassphrase);
-const aliceVireSigner = keypairVireSigner(alice.secret(), networkPassphrase);
-const bobVireSigner = keypairVireSigner(bob.secret(), networkPassphrase);
-const charlieVireSigner = keypairVireSigner(charlie.secret(), networkPassphrase);
+const companyOpalSigner = keypairOpalSigner(company.secret(), networkPassphrase);
+const customerOpalSigner = keypairOpalSigner(customer.secret(), networkPassphrase);
+const aliceOpalSigner = keypairOpalSigner(alice.secret(), networkPassphrase);
+const bobOpalSigner = keypairOpalSigner(bob.secret(), networkPassphrase);
+const charlieOpalSigner = keypairOpalSigner(charlie.secret(), networkPassphrase);
 
 const chainClient = new ChainClient({
   rpcUrl,
@@ -190,7 +188,7 @@ const chainClient = new ChainClient({
 if (!cp.contracts.confidentialToken) {
   const wiring = {
     factory: SHARED_REGISTRIES.factory,
-    underlying: vUsdcSac,
+    underlying: oUsdcSac,
     verifier: SHARED_REGISTRIES.verifier,
     auditor: SHARED_REGISTRIES.auditor,
   };
@@ -212,18 +210,18 @@ if (!cp.contracts.confidentialToken) {
   cp.contracts.allowlist = deployed.policy;
   cp.contracts.confidentialToken = deployed.token;
   save();
-  console.log(`  ✓ deployed Vire AllowlistPolicy: ${deployed.policy}`);
-  console.log(`  ✓ deployed Vire Confidential vUSDC Token: ${deployed.token}`);
+  console.log(`  ✓ deployed Opal AllowlistPolicy: ${deployed.policy}`);
+  console.log(`  ✓ deployed Opal Confidential oUSDC Token: ${deployed.token}`);
 }
 chainClient.cfg.contracts.token = cp.contracts.confidentialToken;
 
-// 4. Upload & Deploy production VireTreasuryVault (soroban-sdk 30.0.0)
+// 4. Upload & Deploy production OpalTreasuryVault (soroban-sdk 30.0.0)
 if (!cp.contracts.vault) {
   const vaultWasm = readFileSync(VAULT_WASM_PATH);
   const up = await transport.submitOperation(
     company,
     Operation.uploadContractWasm({ wasm: vaultWasm }),
-    "upload:vire_vault",
+    "upload:opal_treasury_vault",
   );
   const wasmHash = Buffer.from(up.returnValue.bytes.toBytes());
   const dep = await transport.submitOperation(
@@ -234,16 +232,16 @@ if (!cp.contracts.vault) {
       constructorArgs: [
         new Address(company.publicKey()).toScVal(),
         new Address(company.publicKey()).toScVal(),
-        new Address(vUsdcSac).toScVal(),
+        new Address(oUsdcSac).toScVal(),
         new Address(cp.contracts.confidentialToken).toScVal(),
       ],
       salt: Buffer.from(Keypair.random().rawPublicKey()),
     }),
-    "create:vire_vault",
+    "create:opal_treasury_vault",
   );
   cp.contracts.vault = Address.fromScVal(dep.returnValue).toString();
   save();
-  console.log(`  ✓ deployed VireTreasuryVault (SDK 30): ${cp.contracts.vault}`);
+  console.log(`  ✓ deployed OpalTreasuryVault (SDK 30): ${cp.contracts.vault}`);
 }
 
 // 5. Allowlist Vault, Company, Alice, Bob, Charlie
@@ -287,10 +285,10 @@ const keys = {
 
 const regProver = new CircuitProver(loadCircuit("register"));
 for (const [label, kp, signer, k] of [
-  ["company", company, companyVireSigner, keys.company],
-  ["alice", alice, aliceVireSigner, keys.alice],
-  ["bob", bob, bobVireSigner, keys.bob],
-  ["charlie", charlie, charlieVireSigner, keys.charlie],
+  ["company", company, companyOpalSigner, keys.company],
+  ["alice", alice, aliceOpalSigner, keys.alice],
+  ["bob", bob, bobOpalSigner, keys.bob],
+  ["charlie", charlie, charlieOpalSigner, keys.charlie],
 ]) {
   if (cp.txHashes[`register_${label}`]) continue;
   const w = buildRegisterWitness(k, kp.publicKey());
@@ -314,42 +312,42 @@ await regProver.destroy();
 //    3 Pooled Invoices (#1001=$3,500 RAW W-SAC, #1002=$6,500 Hosted, #1003=$5,000 Hosted) = $15,000
 //    -> Lump-Sum Proofless Shield ($12,000) leaving $3,000 operating reserve
 //    -> Split Confidential Payroll: Alice ($5,500), Bob ($4,000), Charlie ($2,500)
-const vault = new VireVaultClient({
+const vault = new OpalVaultClient({
   transport,
   vaultId: cp.contracts.vault,
-  underlyingSac: vUsdcSac,
+  underlyingSac: oUsdcSac,
 });
 
 const dueAt = Math.floor(Date.now() / 1000) + 86400 * 30;
 if (!cp.seeded.invoices) {
-  await vault.createInvoice({ invoiceId: 1001, expectedAmount: parseUsdc(3500), dueAt, memo: "Q4 API Platform Retainer — Northstar Corp", signer: companyVireSigner });
-  await vault.createInvoice({ invoiceId: 1002, expectedAmount: parseUsdc(6500), dueAt, memo: "Protocol 30 Audit & Settlement Integration — Northstar Corp", signer: companyVireSigner });
-  await vault.createInvoice({ invoiceId: 1003, expectedAmount: parseUsdc(5000), dueAt, memo: "Dedicated Node SLA (Dec 2026) — Northstar Corp", signer: companyVireSigner });
+  await vault.createInvoice({ invoiceId: 1001, expectedAmount: parseUsdc(3500), dueAt, memo: "Q4 API Platform Retainer — Northstar Corp", signer: companyOpalSigner });
+  await vault.createInvoice({ invoiceId: 1002, expectedAmount: parseUsdc(6500), dueAt, memo: "Enterprise Settlement Integration — Northstar Corp", signer: companyOpalSigner });
+  await vault.createInvoice({ invoiceId: 1003, expectedAmount: parseUsdc(5000), dueAt, memo: "Dedicated Node SLA (Dec 2026) — Northstar Corp", signer: companyOpalSigner });
 
   // #1001 paid via RAW universal SAC transfer directly to CAP-84 W-address!
-  const r1 = await vault.payInvoiceRawSac({ invoiceId: 1001, amount: parseUsdc(3500), signer: customerVireSigner });
-  // #1002 & #1003 paid via hosted VireVault.pay_invoice(W-address)!
-  const r2 = await vault.payInvoiceHosted({ invoiceId: 1002, amount: parseUsdc(6500), signer: customerVireSigner });
-  const r3 = await vault.payInvoiceHosted({ invoiceId: 1003, amount: parseUsdc(5000), signer: customerVireSigner });
+  const r1 = await vault.payInvoiceRawSac({ invoiceId: 1001, amount: parseUsdc(3500), signer: customerOpalSigner });
+  // #1002 & #1003 paid via hosted OpalTreasuryVault.pay_invoice(W-address)!
+  const r2 = await vault.payInvoiceHosted({ invoiceId: 1002, amount: parseUsdc(6500), signer: customerOpalSigner });
+  const r3 = await vault.payInvoiceHosted({ invoiceId: 1003, amount: parseUsdc(5000), signer: customerOpalSigner });
   cp.txHashes.invoice1001RawSac = r1.hash;
   cp.txHashes.invoice1002Hosted = r2.hash;
   cp.txHashes.invoice1003Hosted = r3.hash;
   cp.seeded.invoices = true;
   save();
-  console.log("  ✓ seeded 3 pooled CAP-84 W-address invoices ($3,500 RAW SAC + $6,500 Hosted + $5,000 Hosted = $15,000 vUSDC)");
+  console.log("  ✓ seeded 3 pooled CAP-84 W-address invoices ($3,500 RAW SAC + $6,500 Hosted + $5,000 Hosted = $15,000 oUSDC)");
 }
 
 if (!cp.txHashes.shieldBatch1) {
   const s = await vault.shieldToPayroll({
     amount: parseUsdc(12_000),
     invoiceIds: [1001, 1002, 1003],
-    signer: companyVireSigner,
+    signer: companyOpalSigner,
   });
   cp.txHashes.shieldBatch1 = s.hash;
   const m = await invokeConfidentialMerge({
     transport,
     tokenContractId: cp.contracts.confidentialToken,
-    signer: companyVireSigner,
+    signer: companyOpalSigner,
     account: company.publicKey(),
   });
   cp.txHashes.companyMerge1 = m.hash;
@@ -381,7 +379,7 @@ if (!cp.seeded.payrollRun1) {
     const res = await invokeConfidentialTransfer({
       transport,
       tokenContractId: cp.contracts.confidentialToken,
-      signer: companyVireSigner,
+      signer: companyOpalSigner,
       from: company.publicKey(),
       to: empKp.publicKey(),
       witness: w,
@@ -413,9 +411,9 @@ const manifest = {
   startLedger: cp.startLedger,
   auditorId: AUDITOR_ID,
   contracts: {
-    underlyingAssetCode: "vUSDC",
+    underlyingAssetCode: "oUSDC",
     underlyingIssuer: issuer.publicKey(),
-    underlyingSac: vUsdcSac,
+    underlyingSac: oUsdcSac,
     verifier: SHARED_REGISTRIES.verifier,
     auditor: SHARED_REGISTRIES.auditor,
     factory: SHARED_REGISTRIES.factory,
@@ -426,7 +424,7 @@ const manifest = {
   // Public Testnet Interactive Sandbox accounts (strictly Testnet-only demo actors)
   sandbox: {
     company: {
-      name: "Meridian Labs Treasury",
+      name: "Opal Treasury (Meridian Labs)",
       publicKey: company.publicKey(),
       secretKey: company.secret(),
       confidentialSkHex: cp.accounts.companyConfSkHex,

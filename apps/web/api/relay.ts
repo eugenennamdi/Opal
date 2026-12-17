@@ -2,9 +2,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { ChannelsClient } from "@openzeppelin/relayer-plugin-channels";
 
 export default async function handler(req: IncomingMessage & { body?: unknown }, res: ServerResponse) {
-  const apiKey = process.env.OZ_RELAYER_API_KEY?.trim();
+  const apiKey = (process.env.OPAL_RELAYER_API_KEY ?? process.env.OZ_RELAYER_API_KEY)?.trim();
   const baseUrl =
-    process.env.OZ_RELAYER_BASE_URL?.trim() || "https://channels.openzeppelin.com/testnet";
+    (process.env.OPAL_RELAYER_BASE_URL ?? process.env.OZ_RELAYER_BASE_URL)?.trim() ||
+    "https://channels.openzeppelin.com/testnet";
 
   if (req.method === "GET") {
     res.setHeader("content-type", "application/json");
@@ -21,7 +22,7 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
   if (!apiKey) {
     res.statusCode = 503;
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify({ error: "OZ_RELAYER_API_KEY not configured", fallback: "rpc" }));
+    res.end(JSON.stringify({ error: "OPAL_RELAYER_API_KEY not configured", fallback: "rpc" }));
     return;
   }
 

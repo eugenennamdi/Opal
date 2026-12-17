@@ -1,7 +1,7 @@
 import React from "react";
 import { ArrowRight, LockSimple } from "@phosphor-icons/react";
-import { formatUsdc } from "@vire/sdk";
-import type { WorkspaceSnapshot } from "../lib/vire-runtime";
+import { formatUsdc } from "@opal/sdk";
+import type { WorkspaceSnapshot } from "../lib/opal-runtime";
 
 /**
  * Plain-English 4-stage business capital flow bar:
@@ -27,7 +27,7 @@ export function TreasuryFlowBar({
       : 0;
 
   return (
-    <div className="vire-surface overflow-hidden">
+    <div className="opal-surface overflow-hidden">
       <div className="grid grid-cols-1 divide-y divide-[#141413]/[0.07] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
         {/* Stage 1: Collected from Clients */}
         <button
@@ -75,7 +75,7 @@ export function TreasuryFlowBar({
             {formatUsdc(operatingBalance)}
           </p>
           <p className="mt-1 text-[11.5px] text-[#7A7974]">
-            {inspectorMode ? "Unshielded vUSDC on C_vault" : "Available to fund payroll"}
+            {inspectorMode ? "Unshielded oUSDC on C_vault" : "Available to fund payroll"}
           </p>
         </button>
 
@@ -158,7 +158,7 @@ export function TreasuryFlowBar({
             y2="7"
             stroke="#141413"
             strokeWidth="1.5"
-            className="vire-flow-line"
+            className="opal-flow-line"
           />
           <circle cx="6" cy="7" r="3" fill="#141413" />
           <circle cx="76" cy="7" r="2.75" fill="#141413" />

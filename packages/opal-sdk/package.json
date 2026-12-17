@@ -1,13 +1,13 @@
 {
-  "name": "@vire/sdk",
+  "name": "@opal/sdk",
   "version": "0.1.0",
-  "description": "Protocol 30 TypeScript SDK for Vire confidential business treasury, CAP-84 muxed invoicing, and selective compliance on Stellar",
+  "description": "Protocol 30 TypeScript SDK for Opal confidential business treasury, CAP-84 muxed invoicing, and selective compliance on Stellar",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/eugenennamdi/Vire.git",
-    "directory": "packages/vire-sdk"
+    "url": "https://github.com/eugenennamdi/opal.git",
+    "directory": "packages/opal-sdk"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -49,7 +49,7 @@ export interface TxExecutionMetrics {
  * Abstract authorization signer capable of signing either a full transaction
  * (direct RPC mode) or a standalone Soroban auth entry (gasless Relayer mode).
  */
-export interface VireSigner extends Signer {
+export interface OpalSigner extends Signer {
   /** True when the principal is a smart account `C...` (requires relayer or fee payer). */
   isSmartAccount?: boolean;
   /** Sign a single Soroban authorization entry for gasless `{ func, auth }` submission. */
@@ -60,8 +60,8 @@ export interface VireSigner extends Signer {
   ): Promise<xdr.SorobanAuthorizationEntry>;
 }
 
-/** Wraps an Ed25519 Stellar Keypair as a dual-mode `VireSigner` (RPC + gasless Relayer). */
-export function keypairVireSigner(secretKey: string, networkPassphrase: string): VireSigner {
+/** Wraps an Ed25519 Stellar Keypair as a dual-mode `OpalSigner` (RPC + gasless Relayer). */
+export function keypairOpalSigner(secretKey: string, networkPassphrase: string): OpalSigner {
   const kp = Keypair.fromSecret(secretKey);
   return {
     publicKey: kp.publicKey(),
@@ -121,7 +121,7 @@ export async function fundWithFriendbot(
   throw new Error(`Friendbot failed (${res.status}): ${text.slice(0, 200)}`);
 }
 
-export class VireTransport {
+export class OpalTransport {
   readonly server: rpc.Server;
   readonly networkPassphrase: string;
   readonly relayer?: RelayerConfig;
@@ -158,7 +158,7 @@ export class VireTransport {
     contractId: string;
     method: string;
     args: xdr.ScVal[];
-    signer: VireSigner;
+    signer: OpalSigner;
     /** Optional simulation source account (required if signer is a C-address smart account). */
     simulationSource?: string;
     preferRelayer?: boolean;
@@ -189,7 +189,7 @@ export class VireTransport {
 
     if (signer.isSmartAccount) {
       throw new Error(
-        `Smart account ${signer.publicKey} requires a configured OpenZeppelin Relayer (OZ_RELAYER_API_KEY or proxyUrl)`,
+        `Smart account ${signer.publicKey} requires a configured OpenZeppelin Relayer (OPAL_RELAYER_API_KEY or proxyUrl)`,
       );
     }
     return this.invokeDirectRpc(contractId, method, args, signer);
@@ -246,7 +246,7 @@ export class VireTransport {
     contractId: string,
     method: string,
     args: xdr.ScVal[],
-    signer: VireSigner,
+    signer: OpalSigner,
   ): Promise<TxExecutionMetrics> {
     return withRpcRetry(`rpc:${method}`, async () => {
       const source = await this.server.getAccount(signer.publicKey);
@@ -288,7 +288,7 @@ export class VireTransport {
     contractId: string,
     method: string,
     args: xdr.ScVal[],
-    signer: VireSigner,
+    signer: OpalSigner,
     simulationSource?: string,
   ): Promise<TxExecutionMetrics> {
     const op = new Contract(contractId).call(method, ...args);

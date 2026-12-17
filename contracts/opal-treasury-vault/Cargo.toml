@@ -1,10 +1,10 @@
 [package]
-name = "vire-vault"
+name = "opal-treasury-vault"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/eugenennamdi/Vire"
-description = "Vire Treasury Vault: Protocol 30 CAP-84 muxed contract invoicing bridged prooflessly to OpenZeppelin Confidential Tokens"
+repository = "https://github.com/eugenennamdi/opal"
+description = "Opal Treasury Vault: Protocol 30 CAP-84 muxed contract invoicing bridged prooflessly to OpenZeppelin Confidential Tokens"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

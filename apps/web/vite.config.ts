@@ -4,17 +4,21 @@ import tailwindcss from "@tailwindcss/vite";
 
 /**
  * Serves OpenZeppelin Relayer Channels proxy at `/api/relay` during local dev
- * if `OZ_RELAYER_API_KEY` is configured; returns 503 `{ fallback: "rpc" }`
+ * if `OPAL_RELAYER_API_KEY` (or `OZ_RELAYER_API_KEY`) is configured; returns 503 `{ fallback: "rpc" }`
  * when unset so judges running with zero `.env` secrets smoothly fall back to
  * direct Stellar Testnet RPC.
  */
 function relayerDevProxy(): Plugin {
   return {
-    name: "vire-relayer-dev-proxy",
+    name: "opal-relayer-dev-proxy",
     configureServer(server) {
       server.middlewares.use("/api/relay", async (req, res) => {
+        const apiKey = (process.env.OPAL_RELAYER_API_KEY ?? process.env.OZ_RELAYER_API_KEY)?.trim();
+        const baseUrl =
+          (process.env.OPAL_RELAYER_BASE_URL ?? process.env.OZ_RELAYER_BASE_URL)?.trim() ||
+          "https://channels.openzeppelin.com/testnet";
         if (req.method === "GET") {
-          const configured = Boolean(process.env.OZ_RELAYER_API_KEY?.trim());
+          const configured = Boolean(apiKey);
           res.setHeader("content-type", "application/json");
           res.end(JSON.stringify({ configured, mode: configured ? "relayer" : "rpc" }));
           return;
@@ -24,9 +28,6 @@ function relayerDevProxy(): Plugin {
           res.end("Method Not Allowed");
           return;
         }
-        const apiKey = process.env.OZ_RELAYER_API_KEY?.trim();
-        const baseUrl =
-          process.env.OZ_RELAYER_BASE_URL?.trim() || "https://channels.openzeppelin.com/testnet";
         if (!apiKey) {
           res.statusCode = 503;
           res.setHeader("content-type", "application/json");

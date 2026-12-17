@@ -5,7 +5,7 @@
  * (zero backend database!) and decrypts confidential payroll amounts client-side
  * using only the read-only Auditor View Key (`auditorSk`):
  *   1. Inbound CAP-84 `W...` muxed SAC deposits (raw wallet + hosted checkout)
- *   2. Proofless `VireTreasuryVault` lump-sum `PayrollShielded` batches
+ *   2. Proofless `OpalTreasuryVault` lump-sum `PayrollShielded` batches
  *   3. `ConfidentialToken` opaque transfers & withdrawals (Pedersen commitments +
  *      dual-auditor ciphertexts -> decrypted plaintext amounts & post-balances)
  */
@@ -22,7 +22,7 @@ import { toHex32 } from "./confidential-core/crypto/field.js";
 import { formatUsdc } from "./config.js";
 import { fetchMuxedDeposits, type MuxedDepositEvent } from "./muxed.js";
 import type {
-  VireVaultClient,
+  OpalVaultClient,
   VaultInvoiceCreatedEvent,
   VaultInvoicePaidEvent,
   VaultShieldEvent,
@@ -158,7 +158,7 @@ export function applyAuditorKeyToReport(
 }
 
 export async function buildReconciliationReport(params: {
-  vaultClient: VireVaultClient;
+  vaultClient: OpalVaultClient;
   chainClient: ChainClient;
   startLedger: number;
   /** Optional read-only Grumpkin Auditor View Key (`bigint`). When omitted, returns public X-Ray view only. */
@@ -268,7 +268,7 @@ export function exportAuditCsv(
       "LUMP_SUM_SHIELD",
       String(s.ledger),
       s.txHash,
-      "VireTreasuryVault",
+      "OpalTreasuryVault",
       `Batch #${s.batchId.toString()} (Invoices: ${s.invoiceIds.join(";")})`,
       formatUsdc(s.amount),
       "PROOFLESS_DEPOSIT",

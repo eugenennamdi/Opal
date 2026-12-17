@@ -8,8 +8,8 @@ import {
   LockSimple,
   ShieldCheck,
 } from "@phosphor-icons/react";
-import { formatUsdc, parseUsdc, type TransferEvent } from "@vire/sdk";
-import type { ProofOfIncomeArtifact, WorkspaceSnapshot } from "../lib/vire-runtime";
+import { formatUsdc, parseUsdc, type TransferEvent } from "@opal/sdk";
+import type { ProofOfIncomeArtifact, WorkspaceSnapshot } from "../lib/opal-runtime";
 import {
   Button,
   CopyChip,
@@ -107,7 +107,7 @@ export function EmployeeView({
   };
 
   return (
-    <div className="vire-stagger space-y-7">
+    <div className="opal-stagger space-y-7">
       {/* Header + Employee Switcher */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/[0.07] pb-6">
         <div className="max-w-[56ch]">
@@ -135,7 +135,7 @@ export function EmployeeView({
       </div>
 
       {/* Unified Balance & Cash-Out Strip */}
-      <section className="vire-surface grid grid-cols-1 divide-y divide-[#141413]/[0.07] md:grid-cols-3 md:divide-x md:divide-y-0">
+      <section className="opal-surface grid grid-cols-1 divide-y divide-[#141413]/[0.07] md:grid-cols-3 md:divide-x md:divide-y-0">
         <div className="p-5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium text-[#7A7974]">Private balance</p>
@@ -195,7 +195,7 @@ export function EmployeeView({
                 setWithdrawAmount((Number(emp.totalConfidential) / 1e7).toFixed(2));
                 setWithdrawError(null);
               }}
-              className="vire-press cursor-pointer rounded-[5px] bg-[#EFECE6] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#52514D] hover:bg-[#E4E1DA] hover:text-[#141413] disabled:opacity-40"
+              className="opal-press cursor-pointer rounded-[5px] bg-[#EFECE6] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#52514D] hover:bg-[#E4E1DA] hover:text-[#141413] disabled:opacity-40"
             >
               Max
             </button>
@@ -230,14 +230,14 @@ export function EmployeeView({
         </form>
       </section>
 
-      {/* Bespoke Obsidian Income Verification Certificate */}
+      {/* Bespoke Obsidian Proof of Income Certificate */}
       {artifact && (
-        <section className="vire-certificate vire-enter overflow-hidden rounded-[14px] text-[#F8F8F6]">
+        <section className="opal-certificate opal-enter overflow-hidden rounded-[14px] text-[#F8F8F6]">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 px-6 py-5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Tag tone="dark" dot>
-                  Income Verification Certificate
+                  Opal Proof of Income Certificate
                 </Tag>
                 {inspectorMode && (
                   <span className="font-mono text-[11px] text-[#9A9993]">
@@ -288,7 +288,7 @@ export function EmployeeView({
 
           <div className="px-6 py-5">
             {verification ? (
-              <div className="vire-enter space-y-4">
+              <div className="opal-enter space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] bg-white/[0.05] px-4 py-3.5 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.28)]">
                   <div className="flex items-center gap-2.5">
                     <CheckCircle size={18} weight="fill" className="text-[#34D399]" />
@@ -345,7 +345,7 @@ export function EmployeeView({
               </button>
 
               {showRawBundle && (
-                <pre className="vire-enter mt-3 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-[8px] bg-black/35 p-3.5 font-mono text-[11px] leading-relaxed text-[#D4D3CE]">
+                <pre className="opal-enter mt-3 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-[8px] bg-black/35 p-3.5 font-mono text-[11px] leading-relaxed text-[#D4D3CE]">
                   {JSON.stringify(
                     {
                       circuitId: artifact.bundle.circuitId,
@@ -369,7 +369,7 @@ export function EmployeeView({
       )}
 
       {/* Private Paychecks List */}
-      <section className="vire-surface overflow-hidden">
+      <section className="opal-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/[0.07] px-6 py-4">
           <div>
             <div className="flex items-baseline gap-2">

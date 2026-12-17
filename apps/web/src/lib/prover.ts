@@ -4,7 +4,7 @@
  * Keeps compiled Noir circuits and Barretenberg backends warm across consecutive
  * operations (e.g., paying multiple employees in one payroll run in ~2.7s each).
  */
-import { CircuitProver, setUltraHonkBackendLoader } from "@vire/sdk";
+import { CircuitProver, setUltraHonkBackendLoader } from "@opal/sdk";
 import type { CompiledCircuit } from "@noir-lang/noir_js";
 
 let loaderRegistered = false;

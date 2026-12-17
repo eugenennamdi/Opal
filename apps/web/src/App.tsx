@@ -17,19 +17,19 @@ import {
   exportAuditCsv,
   type ConnectedPasskeyWallet,
   type TransferEvent,
-} from "@vire/sdk";
+} from "@opal/sdk";
 import {
-  vireRuntime,
+  opalRuntime,
   type InvoiceRecord,
   type ProofOfIncomeArtifact,
   type WorkspaceSnapshot,
-} from "./lib/vire-runtime";
+} from "./lib/opal-runtime";
 import { getBrowserProverCapabilities } from "./lib/prover";
 import {
   Button,
   CopyChip,
+  OpalMark,
   SegmentedControl,
-  VireMark,
   WorkspaceSkeleton,
   type SegmentOption,
 } from "./components/ui/primitives";
@@ -48,7 +48,7 @@ const MOBILE_TABS: readonly SegmentOption<RoleTab>[] = [
   { id: "company", label: "Overview" },
   { id: "customer", label: "Invoices" },
   { id: "employee", label: "Payroll" },
-  { id: "auditor", label: "Accountant" },
+  { id: "auditor", label: "Auditor" },
 ];
 
 function readInitialRoute(): { view: "landing" | "workspace"; tab: RoleTab } {
@@ -127,7 +127,7 @@ export function App() {
         setLoading(true);
       }
       try {
-        const next = await vireRuntime.loadWorkspace(effectiveKey || undefined);
+        const next = await opalRuntime.loadWorkspace(effectiveKey || undefined);
         setSnapshot(next);
       } catch (err) {
         if (!opts?.silent) {
@@ -230,7 +230,7 @@ export function App() {
     memo: string;
   }) => {
     await runAction(`Creating invoice #${p.invoiceId}`, async () => {
-      const res = await vireRuntime.createInvoice(p);
+      const res = await opalRuntime.createInvoice(p);
       return {
         title: `Invoice #${p.invoiceId} created for $${p.amountUsdc}`,
         detail: `Unique client deposit address ${res.muxedAddress.slice(0, 8)}…${res.muxedAddress.slice(-6)}`,
@@ -245,12 +245,12 @@ export function App() {
     rail: "raw_sac" | "hosted";
   }) => {
     await runAction(`Paying invoice #${p.invoiceId.toString()}`, async () => {
-      const res = await vireRuntime.payInvoice(p);
+      const res = await opalRuntime.payInvoice(p);
       return {
         title: `Paid $${p.amountUsdc} toward invoice #${p.invoiceId.toString()}`,
         detail:
           p.rail === "raw_sac"
-            ? "Settled directly into Meridian Labs' business account"
+            ? "Settled directly into Opal Treasury"
             : "Settled via hosted invoice checkout",
         txHash: res.hash,
       };
@@ -259,7 +259,7 @@ export function App() {
 
   const handleShield = async (p: { amountUsdc: string; invoiceIds: bigint[] }) => {
     await runAction(`Moving $${p.amountUsdc} to private payroll`, async (onProgress) => {
-      const { shieldRes } = await vireRuntime.shieldToPayroll({ ...p, onProgress });
+      const { shieldRes } = await opalRuntime.shieldToPayroll({ ...p, onProgress });
       return {
         title: `Moved $${p.amountUsdc} into Private Payroll`,
         detail: "Funds are ready for confidential team payouts",
@@ -271,10 +271,10 @@ export function App() {
   const handlePayEmployee = async (p: { employeeIndex: number; amountUsdc: string }) => {
     const targetName = snapshot?.employees[p.employeeIndex]?.name ?? "team member";
     await runAction(`Sending private payout to ${targetName}`, async (onProgress) => {
-      const res = await vireRuntime.sendConfidentialPayout({ ...p, onProgress });
+      const res = await opalRuntime.sendConfidentialPayout({ ...p, onProgress });
       return {
         title: `Paid ${targetName} privately ($${p.amountUsdc})`,
-        detail: `Verified privately in ${(res.proveMs / 1000).toFixed(1)}s · Amount hidden on public ledger`,
+        detail: `Verified privately in ${(res.proveMs / 1000).toFixed(1)}s · Amount opaque on public ledger`,
         txHash: res.hash,
       };
     });
@@ -283,7 +283,7 @@ export function App() {
   const handleWithdrawEmployee = async (p: { employeeIndex: number; amountUsdc: string }) => {
     const targetName = snapshot?.employees[p.employeeIndex]?.name ?? "employee";
     await runAction(`Cashing out $${p.amountUsdc} for ${targetName}`, async (onProgress) => {
-      const res = await vireRuntime.withdrawEmployeeConfidential({ ...p, onProgress });
+      const res = await opalRuntime.withdrawEmployeeConfidential({ ...p, onProgress });
       return {
         title: `Moved $${p.amountUsdc} to ${targetName}'s public wallet`,
         detail: "Remaining private balance stays hidden",
@@ -297,23 +297,23 @@ export function App() {
     event: TransferEvent;
   }): Promise<ProofOfIncomeArtifact> => {
     setBusy(true);
-    const toastId = toast.loading("Creating Income Verification", {
+    const toastId = toast.loading("Creating Proof of Income", {
       description: "Generating cryptographic proof in your browser…",
     });
     try {
-      const out = await vireRuntime.generateProofOfIncome({
+      const out = await opalRuntime.generateProofOfIncome({
         ...p,
         onProgress: (step) =>
-          toast.loading("Creating Income Verification", { id: toastId, description: step }),
+          toast.loading("Creating Proof of Income", { id: toastId, description: step }),
       });
-      toast.success(`Income Verification ready for ${out.employeeName}`, {
+      toast.success(`Proof of Income ready for ${out.employeeName}`, {
         id: toastId,
         description: `Generated in ${(out.proveMs / 1000).toFixed(1)}s · Click Verify to confirm as a bank or landlord`,
         duration: 4200,
       });
       return out;
     } catch (err) {
-      toast.error("Could not generate Income Verification", {
+      toast.error("Could not generate Proof of Income", {
         id: toastId,
         description: String((err as Error)?.message ?? err),
       });
@@ -330,7 +330,7 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `vire-accounting-ledger-${snapshot.latestLedger}.csv`;
+    a.download = `opal-accounting-ledger-${snapshot.latestLedger}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success("Downloaded reconciled accounting CSV");
@@ -341,11 +341,11 @@ export function App() {
       setAuditorKey(nextKey);
       if (snapshot) {
         try {
-          const updated = vireRuntime.applyAuditorKey(snapshot, nextKey);
+          const updated = opalRuntime.applyAuditorKey(snapshot, nextKey);
           setSnapshot(updated);
           return;
         } catch (err) {
-          toast.error("Invalid Accountant View Key", {
+          toast.error("Invalid Opal Auditor View Key", {
             description: String((err as Error)?.message ?? err),
           });
           throw err;
@@ -435,7 +435,7 @@ export function App() {
     },
     {
       id: "auditor",
-      label: "Accountant",
+      label: "Auditor View",
       shortcut: "4",
       icon: <Eye size={15} weight={tab === "auditor" ? "fill" : "regular"} />,
       meta: (
@@ -451,7 +451,7 @@ export function App() {
 
   return (
     <div className="relative min-h-dvh bg-[#F1F0EB] text-[#141413]">
-      <div className="vire-grain" aria-hidden="true" />
+      <div className="opal-grain" aria-hidden="true" />
 
       <a
         href="#main-content"
@@ -484,9 +484,9 @@ export function App() {
             onClick={navigateLanding}
             className="flex cursor-pointer items-center gap-2 text-left"
           >
-            <VireMark />
-            <span className="text-[15px] font-semibold tracking-[-0.025em]">Vire</span>
-            <span className="text-xs text-[#7A7974]">Meridian Labs</span>
+            <OpalMark />
+            <span className="text-[15px] font-semibold tracking-[-0.025em]">Opal</span>
+            <span className="text-xs text-[#7A7974]">Treasury</span>
           </button>
           <div className="flex items-center gap-1.5">
             <Button
@@ -501,7 +501,7 @@ export function App() {
               <ArrowsClockwise
                 size={15}
                 weight="bold"
-                className={syncing || loading ? "vire-spin-fast" : undefined}
+                className={syncing || loading ? "opal-spin-fast" : undefined}
               />
             </Button>
             <Button
@@ -546,15 +546,15 @@ export function App() {
               <button
                 type="button"
                 onClick={navigateLanding}
-                title="Back to Vire product overview"
+                title="Back to Opal product overview"
                 className="flex cursor-pointer items-center gap-2.5 text-left transition-opacity hover:opacity-80"
               >
-                <VireMark />
+                <OpalMark />
                 <div className="leading-tight">
                   <p className="text-[14.5px] font-semibold tracking-[-0.025em] text-[#141413]">
-                    Vire
+                    Opal
                   </p>
-                  <p className="text-[11px] text-[#7A7974]">Meridian Labs</p>
+                  <p className="text-[11px] text-[#7A7974]">Opal Treasury</p>
                 </div>
               </button>
               <span
@@ -570,7 +570,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="vire-press flex w-full cursor-pointer items-center justify-between rounded-[8px] bg-white/75 px-2.5 py-2 text-xs text-[#7A7974] shadow-[0_0_0_1px_rgba(20,20,19,0.07),0_1px_2px_rgba(20,20,19,0.02)] hover:bg-white hover:text-[#141413]"
+              className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[8px] bg-white/75 px-2.5 py-2 text-xs text-[#7A7974] shadow-[0_0_0_1px_rgba(20,20,19,0.07),0_1px_2px_rgba(20,20,19,0.02)] hover:bg-white hover:text-[#141413]"
             >
               <span className="inline-flex items-center gap-2">
                 <MagnifyingGlass size={13} weight="bold" />
@@ -595,7 +595,7 @@ export function App() {
                     onClick={() => navigateWorkspace(item.id)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "vire-press group flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-2 text-[13px] font-medium",
+                      "opal-press group flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-2 text-[13px] font-medium",
                       active
                         ? "bg-white text-[#141413] shadow-[0_0_0_1px_rgba(20,20,19,0.07),0_1px_3px_rgba(20,20,19,0.04)]"
                         : "text-[#52514D] hover:bg-[#141413]/[0.045] hover:text-[#141413]",
@@ -638,7 +638,7 @@ export function App() {
                 role="switch"
                 aria-checked={inspectorMode}
                 onClick={() => setInspectorMode((v) => !v)}
-                className="vire-press flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-2 text-left text-xs font-medium text-[#52514D] hover:bg-[#141413]/[0.045] hover:text-[#141413]"
+                className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-2 text-left text-xs font-medium text-[#52514D] hover:bg-[#141413]/[0.045] hover:text-[#141413]"
               >
                 <span className="inline-flex items-center gap-2">
                   <Code size={14} weight="bold" className={inspectorMode ? "text-[#0E6F4E]" : "text-[#7A7974]"} />
@@ -660,7 +660,7 @@ export function App() {
               </button>
 
               {inspectorMode && (
-                <div className="vire-enter space-y-2 rounded-[10px] bg-white/70 p-3 text-[11px] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.07)]">
+                <div className="opal-enter space-y-2 rounded-[10px] bg-white/70 p-3 text-[11px] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.07)]">
                   {snapshot ? (
                     <>
                       <div className="flex items-center justify-between gap-2">
@@ -704,8 +704,8 @@ export function App() {
                     </>
                   ) : (
                     <div className="space-y-2">
-                      <div className="vire-skeleton h-3 w-full rounded" />
-                      <div className="vire-skeleton h-3 w-4/5 rounded" />
+                      <div className="opal-skeleton h-3 w-full rounded" />
+                      <div className="opal-skeleton h-3 w-4/5 rounded" />
                     </div>
                   )}
                 </div>
@@ -718,7 +718,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setPasskeyOpen(true)}
-              className="vire-press flex w-full cursor-pointer items-center justify-between rounded-[9px] bg-[#141413] px-3 py-2.5 text-left text-xs text-[#F8F8F6] shadow-[0_1px_3px_rgba(20,20,19,0.2)] hover:bg-[#262623]"
+              className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[9px] bg-[#141413] px-3 py-2.5 text-left text-xs text-[#F8F8F6] shadow-[0_1px_3px_rgba(20,20,19,0.2)] hover:bg-[#262623]"
             >
               <span className="flex items-center gap-2 font-medium">
                 <Fingerprint
@@ -735,12 +735,12 @@ export function App() {
               type="button"
               disabled={loading || syncing || busy}
               onClick={() => void refresh()}
-              className="vire-press flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[11.5px] font-medium text-[#7A7974] hover:bg-[#141413]/[0.045] hover:text-[#141413] disabled:opacity-40"
+              className="opal-press flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[11.5px] font-medium text-[#7A7974] hover:bg-[#141413]/[0.045] hover:text-[#141413] disabled:opacity-40"
             >
               <ArrowsClockwise
                 size={13}
                 weight="bold"
-                className={syncing || loading ? "vire-spin-fast text-[#141413]" : undefined}
+                className={syncing || loading ? "opal-spin-fast text-[#141413]" : undefined}
               />
               <span>{syncing ? "Refreshing…" : "Refresh balances"}</span>
             </button>
@@ -750,7 +750,7 @@ export function App() {
         {/* Elevated Floating Inset Main Workspace Canvas */}
         <main
           id="main-content"
-          className="vire-inset-canvas flex flex-1 flex-col lg:rounded-[16px]"
+          className="opal-inset-canvas flex flex-1 flex-col lg:rounded-[16px]"
         >
           <div className="mx-auto w-full max-w-[1060px] flex-1 px-5 pb-14 pt-8 sm:px-8 lg:px-10 lg:pt-9">
             {loading || !snapshot ? (
@@ -785,7 +785,7 @@ export function App() {
                     inspectorMode={inspectorMode}
                     onWithdraw={handleWithdrawEmployee}
                     onGenerateProofOfIncome={handleGenerateProofOfIncome}
-                    onVerifyProofOfIncome={(artifact) => vireRuntime.verifyProofOfIncome(artifact)}
+                    onVerifyProofOfIncome={(artifact) => opalRuntime.verifyProofOfIncome(artifact)}
                   />
                 )}
                 {tab === "auditor" && (
@@ -805,7 +805,7 @@ export function App() {
           {/* Quiet Inset Canvas Footer */}
           <footer className="border-t border-[#141413]/[0.06] px-5 py-4 text-[11px] text-[#8A8983] sm:px-8 lg:px-10">
             <div className="mx-auto flex max-w-[1060px] flex-wrap items-center justify-between gap-3">
-              <span>Vire · Private Payroll &amp; Business Invoicing · Built on Stellar</span>
+              <span>Opal · Confidential Business Payroll &amp; Invoicing · Built on Stellar</span>
               <div className="flex items-center gap-3">
                 <button
                   type="button"

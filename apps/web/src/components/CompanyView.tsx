@@ -8,12 +8,12 @@ import {
   Plus,
   ShieldCheck,
 } from "@phosphor-icons/react";
-import { STELLAR_TESTNET, encodeInvoiceAddress, formatUsdc, parseUsdc } from "@vire/sdk";
+import { STELLAR_TESTNET, encodeInvoiceAddress, formatUsdc, parseUsdc } from "@opal/sdk";
 import {
   isVerificationDeposit,
   type InvoiceRecord,
   type WorkspaceSnapshot,
-} from "../lib/vire-runtime";
+} from "../lib/opal-runtime";
 import {
   Button,
   CopyChip,
@@ -238,12 +238,12 @@ export function CompanyView({
   };
 
   return (
-    <div className="vire-stagger space-y-7">
+    <div className="opal-stagger space-y-7">
       {/* Verdict-First Business Header */}
       <div className="flex flex-col gap-5 border-b border-[#141413]/[0.07] pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-[540px]">
           <p className="text-xs font-medium text-[#7A7974]">
-            Meridian Labs · Business Overview
+            Opal Treasury · Meridian Labs
           </p>
           <h1 className="font-editorial mt-1.5 text-[32px] font-normal text-[#141413] sm:text-[38px]">
             Invoice clients normally.
@@ -276,7 +276,7 @@ export function CompanyView({
       {/* Main 12-Col Asymmetric Workspace */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Left 7 cols: Clean Client Invoices Ledger */}
-        <section className="vire-surface overflow-hidden lg:col-span-7">
+        <section className="opal-surface overflow-hidden lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/[0.07] px-5 py-3.5">
             <div className="flex items-baseline gap-2">
               <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
@@ -442,7 +442,7 @@ export function CompanyView({
         </section>
 
         {/* Right 5 cols: Plain-English Move Money Action Dock */}
-        <aside className="vire-surface p-5 lg:sticky lg:top-6 lg:col-span-5">
+        <aside className="opal-surface p-5 lg:sticky lg:top-6 lg:col-span-5">
           <SegmentedControl
             ariaLabel="Business actions"
             options={DOCK_TABS}
@@ -453,7 +453,7 @@ export function CompanyView({
 
           {/* Tab 1: Pay Team Privately */}
           {dock === "pay" && (
-            <form onSubmit={handlePayroll} className="vire-enter mt-5 space-y-4">
+            <form onSubmit={handlePayroll} className="opal-enter mt-5 space-y-4">
               <div>
                 <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
                   Pay a team member privately
@@ -489,7 +489,7 @@ export function CompanyView({
                       onClick={() =>
                         setPayAmount((Number(snapshot.company.totalConfidential) / 1e7).toFixed(2))
                       }
-                      className="vire-press cursor-pointer rounded-[5px] bg-[#F3F2EE] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#52514D] hover:bg-[#E7E5DF] hover:text-[#141413] disabled:opacity-40"
+                      className="opal-press cursor-pointer rounded-[5px] bg-[#F3F2EE] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#52514D] hover:bg-[#E7E5DF] hover:text-[#141413] disabled:opacity-40"
                     >
                       Max
                     </button>
@@ -515,7 +515,7 @@ export function CompanyView({
               )}
 
               {snapshot.company.totalConfidential <= 0n && (
-                <div className="vire-surface-subtle flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs text-[#52514D]">
+                <div className="opal-surface-subtle flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs text-[#52514D]">
                   <span>Your private payroll balance is $0.00.</span>
                   <button
                     type="button"
@@ -541,14 +541,14 @@ export function CompanyView({
 
           {/* Tab 2: Fund Private Payroll */}
           {dock === "shield" && (
-            <form onSubmit={handleShield} className="vire-enter mt-5 space-y-4">
+            <form onSubmit={handleShield} className="opal-enter mt-5 space-y-4">
               <div>
                 <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
                   Move operating funds to private payroll
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[#7A7974]">
                   {inspectorMode
-                    ? "Proofless homomorphic deposit from VireTreasuryVault into Confidential vUSDC, pooling multiple invoices before payroll."
+                    ? "Proofless homomorphic deposit from OpalTreasuryVault into Confidential oUSDC, pooling multiple invoices before payroll."
                     : "Transfer a lump-sum payroll budget out of public view so individual salaries can never be traced back to specific client invoices."}
                 </p>
               </div>
@@ -567,7 +567,7 @@ export function CompanyView({
                         type="button"
                         disabled={liveVaultNum <= 0}
                         onClick={() => setShieldPct(chip.pct)}
-                        className="vire-press cursor-pointer rounded-[5px] bg-[#F3F2EE] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#52514D] hover:bg-[#E7E5DF] hover:text-[#141413] disabled:opacity-40"
+                        className="opal-press cursor-pointer rounded-[5px] bg-[#F3F2EE] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#52514D] hover:bg-[#E7E5DF] hover:text-[#141413] disabled:opacity-40"
                       >
                         {chip.label}
                       </button>
@@ -593,7 +593,7 @@ export function CompanyView({
                 </p>
               )}
 
-              <div className="vire-surface-subtle flex items-center justify-between px-3.5 py-2.5 text-xs">
+              <div className="opal-surface-subtle flex items-center justify-between px-3.5 py-2.5 text-xs">
                 <span className="text-[#7A7974]">Operating balance available</span>
                 <span className="tabular-nums font-mono font-medium text-[#141413]">
                   {formatUsdc(snapshot.report.vaultStats.liveBalance)}
@@ -615,14 +615,14 @@ export function CompanyView({
 
           {/* Tab 3: Create Client Invoice */}
           {dock === "invoice" && (
-            <form onSubmit={handleCreate} className="vire-enter mt-5 space-y-4">
+            <form onSubmit={handleCreate} className="opal-enter mt-5 space-y-4">
               <div>
                 <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
                   Create a client invoice
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[#7A7974]">
                   {inspectorMode
-                    ? "Generates a deterministic Protocol 30 CAP-84 W… deposit address routed into your single VireTreasuryVault."
+                    ? "Generates a deterministic Protocol 30 CAP-84 W… deposit address routed into your single OpalTreasuryVault."
                     : "Generates a unique deposit address for this client automatically routed straight into your business balance."}
                 </p>
               </div>
@@ -674,7 +674,7 @@ export function CompanyView({
               </div>
 
               {derivedWPreview && (
-                <div className="vire-surface-subtle flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                <div className="opal-surface-subtle flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
                   <span className="text-[#7A7974]">
                     {inspectorMode ? "CAP-84 W-address" : "Unique deposit address"}
                   </span>
@@ -797,7 +797,7 @@ export function CompanyView({
                     href={`${STELLAR_TESTNET.explorerBaseUrl}/tx/${hash}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="vire-press flex items-center justify-between rounded-[9px] bg-[#141413] px-4 py-2.5 text-xs font-medium text-[#F8F8F6] hover:bg-[#272724]"
+                    className="opal-press flex items-center justify-between rounded-[9px] bg-[#141413] px-4 py-2.5 text-xs font-medium text-[#F8F8F6] hover:bg-[#272724]"
                   >
                     <span className="font-mono">
                       {hash.slice(0, 12)}…{hash.slice(-10)}

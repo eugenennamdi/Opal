@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { ArrowUpRight, CheckCircle } from "@phosphor-icons/react";
-import { encodeInvoiceAddress, formatUsdc, parseUsdc } from "@vire/sdk";
-import { isVerificationDeposit, type WorkspaceSnapshot } from "../lib/vire-runtime";
+import { encodeInvoiceAddress, formatUsdc, parseUsdc } from "@opal/sdk";
+import { isVerificationDeposit, type WorkspaceSnapshot } from "../lib/opal-runtime";
 import { Button, CopyChip, FieldLabel, Input, Tag } from "./ui/primitives";
 
 export function CustomerView({
@@ -36,7 +36,7 @@ export function CustomerView({
   );
 
   return (
-    <div className="vire-stagger space-y-7">
+    <div className="opal-stagger space-y-7">
       {/* Editorial Header */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/[0.07] pb-6">
         <div className="max-w-[58ch]">
@@ -57,7 +57,7 @@ export function CustomerView({
       </div>
 
       {/* Open Payable Invoices (Stripe Invoice style — Primary Focus!) */}
-      <section className="vire-surface overflow-hidden">
+      <section className="opal-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/[0.07] px-6 py-4">
           <div className="flex items-baseline gap-2">
             <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
@@ -138,7 +138,7 @@ export function CustomerView({
       </section>
 
       {/* Direct Deposit Address Generator (One business account, unique address per invoice) */}
-      <section className="vire-surface overflow-hidden">
+      <section className="opal-surface overflow-hidden">
         <div className="border-b border-[#141413]/[0.07] px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -149,8 +149,8 @@ export function CustomerView({
               </h2>
               <p className="mt-0.5 max-w-[65ch] text-xs text-[#7A7974]">
                 {inspectorMode
-                  ? "Combines Meridian Labs' single VireTreasuryVault (C…) with any 64-bit invoice ID into a native CAP-84 W… deposit address."
-                  : "Type any invoice number to see its unique payment address. Funds route automatically into Meridian Labs' single business account with instant reconciliation."}
+                  ? "Combines Meridian Labs' single OpalTreasuryVault (C…) with any 64-bit invoice ID into a native CAP-84 W… deposit address."
+                  : "Type any invoice number to see its unique payment address. Funds route automatically into Opal Treasury with instant reconciliation."}
               </p>
             </div>
             {inspectorMode && <Tag tone="neutral">Protocol 30 · CAP-84</Tag>}
@@ -261,7 +261,7 @@ export function CustomerView({
       </section>
 
       {/* Paid Receipts */}
-      <section className="vire-surface overflow-hidden">
+      <section className="opal-surface overflow-hidden">
         <div className="flex items-center justify-between border-b border-[#141413]/[0.07] px-6 py-4">
           <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
             Paid invoice receipts

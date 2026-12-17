@@ -80,7 +80,7 @@
 }
 
 /* Whisper-subtle architectural paper texture */
-.vire-grain {
+.opal-grain {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -90,7 +90,7 @@
 }
 
 /* Floating Inset Workspace Canvas (Linear / Mercury / shadcn inset shell) */
-.vire-inset-canvas {
+.opal-inset-canvas {
   background-color: var(--color-canvas);
   box-shadow: var(--shadow-inset-canvas);
   background-image: radial-gradient(
@@ -101,21 +101,21 @@
 }
 
 /* Modular inner card inside the bright canvas */
-.vire-surface {
+.opal-surface {
   background-color: #ffffff;
   border-radius: 12px;
   box-shadow: var(--shadow-hairline);
   transition: box-shadow 200ms var(--ease-out);
 }
 
-.vire-surface-subtle {
+.opal-surface-subtle {
   background-color: var(--color-surface-subtle);
   border-radius: 10px;
   box-shadow: inset 0 0 0 1px rgba(20, 20, 19, 0.06);
 }
 
 /* Swiss Bearer Certificate micro-guilloche hairline framing */
-.vire-certificate {
+.opal-certificate {
   background:
     radial-gradient(110% 100% at 100% 0%, rgba(16, 185, 129, 0.09) 0%, rgba(20, 20, 19, 0) 58%),
     linear-gradient(180deg, #191918 0%, #121211 100%);
@@ -125,7 +125,7 @@
 }
 
 /* Tactile button physics (Emil: scale(0.97) on :active, explicit properties, never transition: all) */
-.vire-press {
+.opal-press {
   transition:
     transform 160ms var(--ease-out),
     background-color 160ms ease,
@@ -135,28 +135,28 @@
     opacity 160ms ease;
 }
 
-.vire-press:active:not(:disabled) {
+.opal-press:active:not(:disabled) {
   transform: scale(0.97);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .vire-surface-interactive:hover {
+  .opal-surface-interactive:hover {
     box-shadow: var(--shadow-hairline-hover);
   }
 }
 
 /* Emil clip-path sliding segmented control overlay */
-.vire-clip-layer {
+.opal-clip-layer {
   transition: clip-path 240ms var(--ease-out);
   will-change: clip-path;
 }
 
-.vire-clip-instant {
+.opal-clip-instant {
   transition-duration: 0ms !important;
 }
 
 /* Optical redaction hatch pattern for encrypted public-chain values */
-.vire-redacted-pill {
+.opal-redacted-pill {
   background-image: repeating-linear-gradient(
     -45deg,
     rgba(180, 35, 24, 0.045),
@@ -167,7 +167,7 @@
 }
 
 /* Morphing icon crossfade (Copy -> Check) */
-.vire-icon-morph {
+.opal-icon-morph {
   transition:
     opacity 160ms var(--ease-out),
     transform 160ms var(--ease-out),
@@ -175,19 +175,19 @@
 }
 
 /* Animated flow dashes inside Treasury SVG schematic */
-@keyframes vireFlowDash {
+@keyframes opalFlowDash {
   to {
     stroke-dashoffset: -24;
   }
 }
 
-.vire-flow-line {
+.opal-flow-line {
   stroke-dasharray: 4 4;
-  animation: vireFlowDash 1.8s linear infinite;
+  animation: opalFlowDash 1.8s linear infinite;
 }
 
 /* Radix Dialog animations: never scale(0), always scale(0.96) centered */
-@keyframes vireOverlayIn {
+@keyframes opalOverlayIn {
   from {
     opacity: 0;
   }
@@ -196,7 +196,7 @@
   }
 }
 
-@keyframes vireDialogIn {
+@keyframes opalDialogIn {
   from {
     opacity: 0;
     transform: translate(-50%, -48%) scale(0.96);
@@ -207,20 +207,20 @@
   }
 }
 
-.vire-dialog-overlay[data-state="open"] {
-  animation: vireOverlayIn 180ms var(--ease-out) both;
+.opal-dialog-overlay[data-state="open"] {
+  animation: opalOverlayIn 180ms var(--ease-out) both;
 }
 
-.vire-dialog-content {
+.opal-dialog-content {
   transform: translate(-50%, -50%);
 }
 
-.vire-dialog-content[data-state="open"] {
-  animation: vireDialogIn 220ms var(--ease-out) both;
+.opal-dialog-content[data-state="open"] {
+  animation: opalDialogIn 220ms var(--ease-out) both;
 }
 
 /* Radix Slide-Over Inspector Sheet (Emil iOS drawer curve: cubic-bezier(0.32, 0.72, 0, 1)) */
-@keyframes vireSheetIn {
+@keyframes opalSheetIn {
   from {
     transform: translateX(100%);
   }
@@ -229,7 +229,7 @@
   }
 }
 
-@keyframes vireSheetOut {
+@keyframes opalSheetOut {
   from {
     transform: translateX(0);
   }
@@ -238,21 +238,21 @@
   }
 }
 
-.vire-sheet-content[data-state="open"] {
-  animation: vireSheetIn 280ms var(--ease-drawer) both;
+.opal-sheet-content[data-state="open"] {
+  animation: opalSheetIn 280ms var(--ease-drawer) both;
 }
 
-.vire-sheet-content[data-state="closed"] {
-  animation: vireSheetOut 200ms var(--ease-out) both;
+.opal-sheet-content[data-state="closed"] {
+  animation: opalSheetOut 200ms var(--ease-out) both;
 }
 
 /* Command Palette: ZERO open animation per Emil rule (keyboard action 100+ times/day) */
-.vire-command-content {
+.opal-command-content {
   transform: translate(-50%, 0);
 }
 
 /* Staggered view entry (<= 220ms, short 35ms stagger, never blocks interaction) */
-@keyframes vireEnter {
+@keyframes opalEnter {
   from {
     opacity: 0;
     transform: translateY(5px);
@@ -263,28 +263,28 @@
   }
 }
 
-.vire-enter {
-  animation: vireEnter 220ms var(--ease-out) both;
+.opal-enter {
+  animation: opalEnter 220ms var(--ease-out) both;
 }
 
-.vire-stagger > * {
-  animation: vireEnter 220ms var(--ease-out) both;
+.opal-stagger > * {
+  animation: opalEnter 220ms var(--ease-out) both;
 }
-.vire-stagger > *:nth-child(1) {
+.opal-stagger > *:nth-child(1) {
   animation-delay: 0ms;
 }
-.vire-stagger > *:nth-child(2) {
+.opal-stagger > *:nth-child(2) {
   animation-delay: 35ms;
 }
-.vire-stagger > *:nth-child(3) {
+.opal-stagger > *:nth-child(3) {
   animation-delay: 70ms;
 }
-.vire-stagger > *:nth-child(4) {
+.opal-stagger > *:nth-child(4) {
   animation-delay: 105ms;
 }
 
 /* Cryptographic decode blur-focus pulse */
-@keyframes vireDecodeFocus {
+@keyframes opalDecodeFocus {
   from {
     filter: blur(3px);
     opacity: 0.65;
@@ -295,12 +295,12 @@
   }
 }
 
-.vire-decode-focus {
-  animation: vireDecodeFocus 200ms var(--ease-out) both;
+.opal-decode-focus {
+  animation: opalDecodeFocus 200ms var(--ease-out) both;
 }
 
 /* Skeleton shimmer */
-@keyframes vireShimmer {
+@keyframes opalShimmer {
   from {
     background-position: 200% 0;
   }
@@ -309,43 +309,43 @@
   }
 }
 
-.vire-skeleton {
+.opal-skeleton {
   background: linear-gradient(90deg, #f2f1ec 25%, #f9f8f5 50%, #f2f1ec 75%);
   background-size: 200% 100%;
-  animation: vireShimmer 1.4s linear infinite;
+  animation: opalShimmer 1.4s linear infinite;
 }
 
-@keyframes vireSpinFast {
+@keyframes opalSpinFast {
   to {
     transform: rotate(360deg);
   }
 }
 
-.vire-spin-fast {
-  animation: vireSpinFast 550ms linear infinite;
+.opal-spin-fast {
+  animation: opalSpinFast 550ms linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vire-enter,
-  .vire-stagger > *,
-  .vire-sheet-content[data-state="open"],
-  .vire-decode-focus {
-    animation: vireOverlayIn 140ms ease both !important;
+  .opal-enter,
+  .opal-stagger > *,
+  .opal-sheet-content[data-state="open"],
+  .opal-decode-focus {
+    animation: opalOverlayIn 140ms ease both !important;
     transform: none !important;
     filter: none !important;
   }
-  .vire-dialog-content[data-state="open"] {
-    animation: vireOverlayIn 140ms ease both !important;
+  .opal-dialog-content[data-state="open"] {
+    animation: opalOverlayIn 140ms ease both !important;
     transform: translate(-50%, -50%) !important;
   }
-  .vire-flow-line {
+  .opal-flow-line {
     animation: none !important;
   }
-  .vire-clip-layer,
-  .vire-press {
+  .opal-clip-layer,
+  .opal-press {
     transition-duration: 0ms !important;
   }
-  .vire-press:active:not(:disabled) {
+  .opal-press:active:not(:disabled) {
     transform: none;
   }
 }

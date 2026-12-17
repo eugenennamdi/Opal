@@ -1,4 +1,4 @@
-// Browser-safe Protocol 30 Vire SDK exports (zero node:fs imports)
+// Browser-safe Protocol 30 Opal SDK exports (zero node:fs imports)
 export * from "./config.js";
 export * from "./deployment.js";
 export * from "./muxed.js";

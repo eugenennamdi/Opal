@@ -1,4 +1,4 @@
-export interface VireContracts {
+export interface OpalContracts {
   underlyingAssetCode: string;
   underlyingIssuer: string;
   underlyingSac: string;
@@ -10,7 +10,7 @@ export interface VireContracts {
   vault: string;
 }
 
-export interface VireSandboxActors {
+export interface OpalSandboxActors {
   company: { name: string; publicKey: string; secretKey: string; confidentialSkHex: string };
   customer: { name: string; publicKey: string; secretKey: string };
   employees: Array<{
@@ -27,7 +27,7 @@ export interface VireSandboxActors {
   };
 }
 
-export interface VireDeployment {
+export interface OpalDeployment {
   network: "testnet";
   protocolVersion: number;
   rpcUrl: string;
@@ -35,8 +35,8 @@ export interface VireDeployment {
   friendbotUrl: string;
   startLedger: number;
   auditorId: number;
-  contracts: VireContracts;
-  sandbox: VireSandboxActors;
+  contracts: OpalContracts;
+  sandbox: OpalSandboxActors;
   seedTxHashes?: Record<string, string>;
 }
 

@@ -2,14 +2,14 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { ArrowUpRight, Check, Copy, LockSimple, X } from "@phosphor-icons/react";
-import { STELLAR_TESTNET } from "@vire/sdk";
+import { STELLAR_TESTNET } from "@opal/sdk";
 import { cn } from "../../lib/utils";
 
 /* -------------------------------------------------------------------------- */
-/* Brand Mark                                                                  */
+/* Brand Mark — Faceted Opal Prism (Opaque Exterior, Clear Emerald Core)      */
 /* -------------------------------------------------------------------------- */
 
-export function VireMark({ className }: { className?: string }) {
+export function OpalMark({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 28 28"
@@ -18,14 +18,13 @@ export function VireMark({ className }: { className?: string }) {
       className={cn("h-7 w-7 shrink-0", className)}
     >
       <rect width="28" height="28" rx="7" fill="#141413" />
-      <path
-        d="M8.5 9.25L14 19.75L19.5 9.25"
+      <polygon
+        points="14,5.75 21.25,10 21.25,18 14,22.25 6.75,18 6.75,10"
         stroke="#F8F8F6"
-        strokeWidth="2.1"
-        strokeLinecap="round"
+        strokeWidth="1.75"
         strokeLinejoin="round"
       />
-      <circle cx="14" cy="9.25" r="1.6" fill="#10B981" />
+      <polygon points="14,9.8 17.6,14 14,18.2 10.4,14" fill="#10B981" />
     </svg>
   );
 }
@@ -35,7 +34,7 @@ export function VireMark({ className }: { className?: string }) {
 /* -------------------------------------------------------------------------- */
 
 const buttonVariants = cva(
-  "vire-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium select-none disabled:pointer-events-none disabled:opacity-40 cursor-pointer",
+  "opal-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium select-none disabled:pointer-events-none disabled:opacity-40 cursor-pointer",
   {
     variants: {
       variant: {
@@ -316,7 +315,7 @@ export function SegmentedControl<T extends string>({
         className={cn(
           "pointer-events-none absolute inset-0 flex items-center p-[3px]",
           !measured ? "opacity-0" : "opacity-100",
-          instant ? "vire-clip-instant" : "vire-clip-layer",
+          instant ? "opal-clip-instant" : "opal-clip-layer",
         )}
       >
         <div className={cn("flex w-full items-center gap-0.5 rounded-[7px]", activeLayerStyles)}>
@@ -404,7 +403,7 @@ export function CopyChip({
         onClick={onCopy}
         title={`Copy ${value}`}
         className={cn(
-          "vire-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 py-0.5",
+          "opal-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 py-0.5",
           dark
             ? "bg-white/10 text-[#F8F8F6] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] hover:bg-white/15"
             : "bg-[#F3F2EE] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)] hover:bg-[#EAE8E2] hover:text-[#141413]",
@@ -416,7 +415,7 @@ export function CopyChip({
             size={11}
             weight="regular"
             className={cn(
-              "vire-icon-morph absolute",
+              "opal-icon-morph absolute",
               dark ? "text-[#A8A7A1]" : "text-[#7A7974]",
               copied ? "scale-75 opacity-0 blur-[2px]" : "scale-100 opacity-100 blur-0",
             )}
@@ -425,7 +424,7 @@ export function CopyChip({
             size={11}
             weight="bold"
             className={cn(
-              "vire-icon-morph absolute",
+              "opal-icon-morph absolute",
               dark ? "text-[#34D399]" : "text-[#0E6F4E]",
               copied ? "scale-100 opacity-100 blur-0" : "scale-75 opacity-0 blur-[2px]",
             )}
@@ -529,7 +528,7 @@ export function XRayAmount({
       )}
     >
       {unlocked && value ? (
-        <div className="vire-decode-focus">
+        <div className="opal-decode-focus">
           <p
             className={cn(
               "tabular-nums font-mono font-medium tracking-[-0.025em] text-[#0E6F4E]",
@@ -543,7 +542,7 @@ export function XRayAmount({
       ) : (
         <span
           className={cn(
-            "vire-redacted-pill inline-flex select-none items-center gap-1.5 rounded-[6px] px-2.5 py-1 font-mono text-[11px] font-medium text-[#B42318] shadow-[inset_0_0_0_1px_rgba(180,35,24,0.16)]",
+            "opal-redacted-pill inline-flex select-none items-center gap-1.5 rounded-[6px] px-2.5 py-1 font-mono text-[11px] font-medium text-[#B42318] shadow-[inset_0_0_0_1px_rgba(180,35,24,0.16)]",
             large && "px-3 py-1.5 text-xs",
           )}
         >
@@ -570,10 +569,10 @@ export function DialogContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="vire-dialog-overlay fixed inset-0 z-50 bg-[#141413]/30 backdrop-blur-[3px]" />
+      <DialogPrimitive.Overlay className="opal-dialog-overlay fixed inset-0 z-50 bg-[#141413]/30 backdrop-blur-[3px]" />
       <DialogPrimitive.Content
         className={cn(
-          "vire-dialog-content fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[460px] rounded-[14px] bg-white p-6 shadow-[var(--shadow-dialog)] focus:outline-none",
+          "opal-dialog-content fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[460px] rounded-[14px] bg-white p-6 shadow-[var(--shadow-dialog)] focus:outline-none",
           className,
         )}
         {...props}
@@ -581,7 +580,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label="Close dialog"
-          className="vire-press absolute right-4 top-4 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[7px] text-[#7A7974] hover:bg-[#141413]/[0.06] hover:text-[#141413]"
+          className="opal-press absolute right-4 top-4 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[7px] text-[#7A7974] hover:bg-[#141413]/[0.06] hover:text-[#141413]"
         >
           <X size={15} weight="bold" />
         </DialogPrimitive.Close>
@@ -636,10 +635,10 @@ export function InspectorSheet({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="vire-dialog-overlay fixed inset-0 z-50 bg-[#141413]/20 backdrop-blur-[2px]" />
+        <DialogPrimitive.Overlay className="opal-dialog-overlay fixed inset-0 z-50 bg-[#141413]/20 backdrop-blur-[2px]" />
         <DialogPrimitive.Content
           onOpenAutoFocus={(e) => e.preventDefault()}
-          className="vire-sheet-content fixed inset-y-0 right-0 z-50 flex w-full max-w-[440px] flex-col bg-white shadow-[var(--shadow-sheet)] focus:outline-none"
+          className="opal-sheet-content fixed inset-y-0 right-0 z-50 flex w-full max-w-[440px] flex-col bg-white shadow-[var(--shadow-sheet)] focus:outline-none"
         >
           <div className="flex items-start justify-between gap-4 border-b border-[#141413]/[0.07] px-6 py-5">
             <div className="min-w-0">
@@ -657,7 +656,7 @@ export function InspectorSheet({
             </div>
             <DialogPrimitive.Close
               aria-label="Close inspector"
-              className="vire-press inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-[#7A7974] hover:bg-[#141413]/[0.06] hover:text-[#141413]"
+              className="opal-press inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-[#7A7974] hover:bg-[#141413]/[0.06] hover:text-[#141413]"
             >
               <X size={15} weight="bold" />
             </DialogPrimitive.Close>
@@ -676,24 +675,24 @@ export function InspectorSheet({
 
 export function WorkspaceSkeleton() {
   return (
-    <div className="space-y-8" aria-busy="true" aria-label="Loading Stellar Protocol 30 workspace">
+    <div className="space-y-8" aria-busy="true" aria-label="Loading Opal Stellar Protocol 30 workspace">
       <div className="flex items-end justify-between gap-4">
         <div className="space-y-2.5">
-          <div className="vire-skeleton h-3 w-40 rounded" />
-          <div className="vire-skeleton h-11 w-72 rounded-md" />
+          <div className="opal-skeleton h-3 w-40 rounded" />
+          <div className="opal-skeleton h-11 w-72 rounded-md" />
         </div>
-        <div className="vire-skeleton h-9 w-36 rounded-[8px]" />
+        <div className="opal-skeleton h-9 w-36 rounded-[8px]" />
       </div>
 
-      <div className="vire-skeleton h-24 w-full rounded-[12px]" />
+      <div className="opal-skeleton h-24 w-full rounded-[12px]" />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-3 lg:col-span-7">
           {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="vire-skeleton h-14 w-full rounded-[10px]" />
+            <div key={i} className="opal-skeleton h-14 w-full rounded-[10px]" />
           ))}
         </div>
-        <div className="vire-skeleton h-80 w-full rounded-[12px] lg:col-span-5" />
+        <div className="opal-skeleton h-80 w-full rounded-[12px] lg:col-span-5" />
       </div>
     </div>
   );

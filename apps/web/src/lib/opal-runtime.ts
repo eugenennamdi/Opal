@@ -6,10 +6,10 @@
 import {
   ChainClient,
   MemoryStore,
+  OpalTransport,
+  OpalVaultClient,
   StateEngine,
   TESTNET_DEPLOYMENT,
-  VireTransport,
-  VireVaultClient,
   addressToField,
   applyAuditorKeyToReport,
   buildReconciliationReport,
@@ -21,7 +21,7 @@ import {
   invokeConfidentialMerge,
   invokeConfidentialTransfer,
   invokeConfidentialWithdraw,
-  keypairVireSigner,
+  keypairOpalSigner,
   newDisclosureRequest,
   parseUsdc,
   pointFromBytes,
@@ -31,12 +31,12 @@ import {
   type DisclosureBundle,
   type DisclosureRequest,
   type KeyPair,
+  type OpalDeployment,
+  type OpalSigner,
   type ReconciliationReport,
   type TransferEvent,
   type VaultInvoice,
-  type VireDeployment,
-  type VireSigner,
-} from "@vire/sdk";
+} from "@opal/sdk";
 import { getBrowserProver, getDiscloseRecipientVkPin } from "./prover";
 
 export type ProgressCallback = (step: string) => void;
@@ -77,7 +77,7 @@ export function isVerificationDeposit(inv: InvoiceRecord): boolean {
 }
 
 export interface WorkspaceSnapshot {
-  deployment: VireDeployment;
+  deployment: OpalDeployment;
   submissionMode: "relayer" | "rpc";
   latestLedger: number;
   report: ReconciliationReport;
@@ -106,7 +106,7 @@ const SEED_MEMOS: Record<string, string> = {
   "1003": "Dedicated Node SLA (Dec 2026) — Northstar Corp",
 };
 
-const MEMO_STORAGE_KEY = "vire:invoice-memos:v1";
+const MEMO_STORAGE_KEY = "opal:invoice-memos:v1";
 
 function loadMemoMap(): Record<string, string> {
   const base = { ...SEED_MEMOS };
@@ -138,10 +138,10 @@ function hexToBytes(hex: string): Uint8Array {
   return out;
 }
 
-export class VireRuntime {
-  readonly deployment: VireDeployment = TESTNET_DEPLOYMENT;
-  transport: VireTransport;
-  vault: VireVaultClient;
+export class OpalRuntime {
+  readonly deployment: OpalDeployment = TESTNET_DEPLOYMENT;
+  transport: OpalTransport;
+  vault: OpalVaultClient;
   chainClient: ChainClient;
   submissionMode: "relayer" | "rpc" = "rpc";
 
@@ -151,17 +151,17 @@ export class VireRuntime {
   private readonly employeeKeys: KeyPair[];
   private readonly companyEngine: StateEngine;
   private readonly employeeEngines: StateEngine[];
-  private readonly companySigner: VireSigner;
-  private readonly customerSigner: VireSigner;
-  private readonly employeeSigners: VireSigner[];
+  private readonly companySigner: OpalSigner;
+  private readonly customerSigner: OpalSigner;
+  private readonly employeeSigners: OpalSigner[];
   private initialized = false;
 
   constructor() {
-    this.transport = new VireTransport({
+    this.transport = new OpalTransport({
       rpcUrl: this.deployment.rpcUrl,
       networkPassphrase: this.deployment.networkPassphrase,
     });
-    this.vault = new VireVaultClient({
+    this.vault = new OpalVaultClient({
       transport: this.transport,
       vaultId: this.deployment.contracts.vault,
       underlyingSac: this.deployment.contracts.underlyingSac,
@@ -202,16 +202,16 @@ export class VireRuntime {
           fromLedger: this.deployment.startLedger,
         }),
     );
-    this.companySigner = keypairVireSigner(
+    this.companySigner = keypairOpalSigner(
       this.deployment.sandbox.company.secretKey,
       this.deployment.networkPassphrase,
     );
-    this.customerSigner = keypairVireSigner(
+    this.customerSigner = keypairOpalSigner(
       this.deployment.sandbox.customer.secretKey,
       this.deployment.networkPassphrase,
     );
     this.employeeSigners = this.deployment.sandbox.employees.map((e) =>
-      keypairVireSigner(e.secretKey, this.deployment.networkPassphrase),
+      keypairOpalSigner(e.secretKey, this.deployment.networkPassphrase),
     );
   }
 
@@ -224,12 +224,12 @@ export class VireRuntime {
         const data = (await res.json()) as { configured?: boolean };
         if (data.configured) {
           this.submissionMode = "relayer";
-          this.transport = new VireTransport({
+          this.transport = new OpalTransport({
             rpcUrl: this.deployment.rpcUrl,
             networkPassphrase: this.deployment.networkPassphrase,
             relayer: { proxyUrl: "/api/relay" },
           });
-          this.vault = new VireVaultClient({
+          this.vault = new OpalVaultClient({
             transport: this.transport,
             vaultId: this.deployment.contracts.vault,
             underlyingSac: this.deployment.contracts.underlyingSac,
@@ -243,7 +243,7 @@ export class VireRuntime {
 
   getAddressLabels(): Record<string, string> {
     const labels: Record<string, string> = {
-      [this.deployment.contracts.vault]: "Meridian Treasury Vault (C...)",
+      [this.deployment.contracts.vault]: "Opal Treasury Vault (C...)",
       [this.deployment.sandbox.company.publicKey]: this.deployment.sandbox.company.name,
       [this.deployment.sandbox.customer.publicKey]: this.deployment.sandbox.customer.name,
     };
@@ -434,7 +434,7 @@ export class VireRuntime {
     onProgress?: ProgressCallback;
   }) {
     await this.init();
-    params.onProgress?.("Submitting CAP-84 invoice to VireTreasuryVault...");
+    params.onProgress?.("Submitting CAP-84 invoice to OpalTreasuryVault...");
     const amount = parseUsdc(params.amountUsdc);
     const dueAt =
       params.dueDays > 0 ? Math.floor(Date.now() / 1000) + params.dueDays * 86400 : 0;
@@ -462,7 +462,7 @@ export class VireRuntime {
     const amount = parseUsdc(params.amountUsdc);
     if (params.rail === "raw_sac") {
       params.onProgress?.(
-        `Sending ${formatUsdc(amount)} via raw vUSDC_SAC.transfer directly to CAP-84 W-address...`,
+        `Sending ${formatUsdc(amount)} via raw oUSDC_SAC.transfer directly to CAP-84 W-address...`,
       );
       return this.vault.payInvoiceRawSac({
         invoiceId: params.invoiceId,
@@ -471,7 +471,7 @@ export class VireRuntime {
       });
     }
     params.onProgress?.(
-      `Paying ${formatUsdc(amount)} via hosted VireVault.pay_invoice (expiry + cap enforced)...`,
+      `Paying ${formatUsdc(amount)} via hosted OpalTreasuryVault.pay_invoice (expiry + cap enforced)...`,
     );
     return this.vault.payInvoiceHosted({
       invoiceId: params.invoiceId,
@@ -488,7 +488,7 @@ export class VireRuntime {
     await this.init();
     const amount = parseUsdc(params.amountUsdc);
     params.onProgress?.(
-      `1/2 Prooflessly shielding ${formatUsdc(amount)} from VireTreasuryVault into Confidential vUSDC...`,
+      `1/2 Prooflessly shielding ${formatUsdc(amount)} from OpalTreasuryVault into Confidential oUSDC...`,
     );
     const shieldRes = await this.vault.shieldToPayroll({
       amount,
@@ -611,7 +611,7 @@ export class VireRuntime {
     const proveMs = Math.round(performance.now() - t0);
 
     params.onProgress?.(
-      `4/4 Proof ready (${(proveMs / 1000).toFixed(2)}s) — unshielding to public vUSDC on Testnet...`,
+      `4/4 Proof ready (${(proveMs / 1000).toFixed(2)}s) — unshielding to public oUSDC on Testnet...`,
     );
     const txRes = await invokeConfidentialWithdraw({
       transport: this.transport,
@@ -692,4 +692,4 @@ export class VireRuntime {
   }
 }
 
-export const vireRuntime = new VireRuntime();
+export const opalRuntime = new OpalRuntime();

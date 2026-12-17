@@ -1,0 +1,75 @@
+{
+  "network": "testnet",
+  "protocolVersion": 30,
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "friendbotUrl": "https://friendbot.stellar.org",
+  "startLedger": 6299438,
+  "auditorId": 8,
+  "contracts": {
+    "underlyingAssetCode": "oUSDC",
+    "underlyingIssuer": "GB2S4MJXTJ4BSD5NA4L6WSZLJY3JUL43C47JGZUN77AC3DMLMTRWP4FU",
+    "underlyingSac": "CCELHSH6ME6WZ4LKGKEYWFAHURG27INMKKQPXYKRULWQREM7EQKET24Y",
+    "verifier": "CDBS5MQSTPJCEH3MKSNEFUMYMOCXZNMO4Y7VAVNIG3KQZRVF7OGLJ3IL",
+    "auditor": "CC4FLEE3NQS42YAFHMVZV7366KZAZYJZ7CU4CFT6QPKDT6IU2F7C3DIG",
+    "factory": "CCEIIY7T2ESFPUVP6GM2RPZNJUWZGGYJGW3GXPSG424LAIRL74YD5TDZ",
+    "allowlist": "CCG4SQNFVC7RZUXQ4XGARWTO5PHIBR6J5IEOWKKXPERRRA6WUEBLPJ4Z",
+    "confidentialToken": "CCVAQSL4JSFFFWFPOEYWRYDFAAF7P3LHUVQGHZ6MAM66MXHVOA53HKXZ",
+    "vault": "CAYYVFH6U35WGUJ753BNWPOVPAQLYI65CT35TITD2UP3MF2KPGJCETUW"
+  },
+  "sandbox": {
+    "company": {
+      "name": "Opal Treasury (Meridian Labs)",
+      "publicKey": "GDWBLJSDL7MX4WC3CF44GWGUR3WJAU3UGHOTGE3IB2MPGV22F3RWYMRY",
+      "secretKey": "SCPTJ6HQDJHYPU22BOSGE43TJI4EOYPCC2OHI344XMP7LJP4VNT5453H",
+      "confidentialSkHex": "0623a09b0c0f5b6b4ee3483a61bb77de7d7e71eb7399b3566cffb85acd3b118e"
+    },
+    "customer": {
+      "name": "Northstar Corp",
+      "publicKey": "GBHT2NLLIE6AEHAQ3GUISOBPULAK3ZUFCXPFM5MXJ7QLEMS5SYY3UBGE",
+      "secretKey": "SC3DDC63ZVP5QZT7IBZDP7NGYLYJN2QVD6T27BECYIFMSEEQEFV4TTV3"
+    },
+    "employees": [
+      {
+        "name": "Alice Chen",
+        "role": "Staff Engineer",
+        "publicKey": "GDX6LYBTK3XNMZEUGQFRLP23YHOPJ76D6KBGPML244AKCDRAPFAYEI6A",
+        "secretKey": "SA5W3EB6QPXRIL77425BEDZCTJPKE3CGLNM3SJMPYLCCCTTHQ5HS5X5J",
+        "confidentialSkHex": "2f1f0f0a745ee3d08ad2c3fe812259b5bafe4071c09a0dc85cff0e37b4fe79f5"
+      },
+      {
+        "name": "Bob Rivera",
+        "role": "Product Designer",
+        "publicKey": "GAWDUJTWSBP6ROAK3UY7H5W74FOGIYOMQ4ONL63HSPDMMZKF3HA6GJGT",
+        "secretKey": "SAX7AQEZZKM4WBOFMNV3C4ECHXN2QLJ6WSW4TQIU2MDSVCC5BAJBTPHU",
+        "confidentialSkHex": "000539613c5be549b887cb9c6d4f159407c4e5b35e1375318cb27e68f20a6aed"
+      },
+      {
+        "name": "Charlie Studio",
+        "role": "Design Contractor",
+        "publicKey": "GBJPNHA2XMZD3NR3IUEFKHLD3UW4QADNN6RZOEH5VKUBYCVJUO7TG3CT",
+        "secretKey": "SB3HSCL6WL77ZAKIO5M24HAPSV2VCSJI3IAP5NKZYCORP4UBYLWCVGHO",
+        "confidentialSkHex": "05f2e3c8a0aa6fc2d3605bf2fe9c87797be2526206be784a276253925fc6ed89"
+      }
+    ],
+    "auditor": {
+      "auditorId": 8,
+      "publicKeyHex": "0cf9f5fd2f9c6d58d37216da0fea84a1fa0a3a3a9e763e39b6c79cdac092baaf25edf95e1562c7eb79ed122aa2f818176ade4575bf7d8794b7fb92da098484f0",
+      "viewKeyHex": "2d27d54686e5073fe330311b26f8216dd6fcbcba9818e1a1435b6eb3fa399b55"
+    }
+  },
+  "seedTxHashes": {
+    "register_company": "f7b17e419c9f3147dd584d33f63fb2c746aad8ef166033ebb22d4ed6b82b1789",
+    "register_alice": "7dbb2fd479473a745d4e85f7061e8d89f81ec219d9a431b2654546dc09d9fa21",
+    "register_bob": "f9f5b41602dae23c569e227c84456361051d7e5cd16253a9e5775ba25ae21210",
+    "register_charlie": "397406ca18003eefa1c49da1fe4b96b0b4f411a197c3fffcf7ee216c665ccb98",
+    "invoice1001RawSac": "7fab2ec27ff98cc2577d70d0a28a63cb2c057fab5ab0c0b78b4d904d06df6b7d",
+    "invoice1002Hosted": "e1f58c756025730de52e9c7a3d6030019b024aa9385b5e101d0c23eba59f38b2",
+    "invoice1003Hosted": "24ab5392de87a40dde4f978d0d761f631a35aa09332591c22ab48b7bb828c0ba",
+    "shieldBatch1": "23b473fa0cf97114f14c0d2fd0df9299cae65cb03c0afa7840d6f50781473082",
+    "companyMerge1": "0c7e9391a2bee220b5435e6231b725b91e08960e56517ce04ed1d45b3f24bea8",
+    "payroll_alice": "d5f12301d5bb7b5ab1ee818c9c15d360d953e21152ab44078a5e7f8d11907f51",
+    "payroll_bob": "e59c24ab5e05497bcadf73b32f02de51ffb108723fad4856e58d643d935857d7",
+    "payroll_charlie": "64677603c27dee9906b0f7262150fffc1712147d8c1eb28b62fd32fc5d32b668"
+  }
+}

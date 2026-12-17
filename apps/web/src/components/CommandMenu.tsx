@@ -12,12 +12,12 @@ import {
   Receipt,
   UserCircle,
 } from "@phosphor-icons/react";
-import { formatUsdc } from "@vire/sdk";
+import { formatUsdc } from "@opal/sdk";
 import {
   isVerificationDeposit,
   type InvoiceRecord,
   type WorkspaceSnapshot,
-} from "../lib/vire-runtime";
+} from "../lib/opal-runtime";
 import { cn } from "../lib/utils";
 
 export interface CommandItem {
@@ -101,8 +101,8 @@ export function CommandMenu({
       {
         id: "nav-auditor",
         group: "Navigation",
-        label: "Accountant (Public vs. Private)",
-        hint: auditorUnlocked ? "View-only access active" : "Public blockchain view",
+        label: "Opal Auditor View (X-Ray Ledger)",
+        hint: auditorUnlocked ? "View-only access active" : "Opaque public ledger",
         shortcut: "4",
         icon: <Eye size={15} weight="regular" />,
         onSelect: () => onNavigate("auditor"),
@@ -110,7 +110,7 @@ export function CommandMenu({
       {
         id: "nav-home",
         group: "Navigation",
-        label: "Product Overview (Home)",
+        label: "Opal Overview (Home)",
         hint: "Return to interactive intro",
         icon: <House size={15} weight="regular" />,
         onSelect: onGoLanding,
@@ -119,9 +119,9 @@ export function CommandMenu({
         id: "act-xray",
         group: "Quick actions",
         label: auditorUnlocked
-          ? "Switch to Public Blockchain View"
-          : "Unlock Accountant View (Read-only)",
-        hint: "Compare public vs. private books",
+          ? "Switch to Public Ledger View"
+          : "Unlock Opal Auditor View (Read-only)",
+        hint: "Compare opaque vs. crystal-clear books",
         icon: <Eye size={15} weight="bold" />,
         onSelect: onToggleAuditor,
       },
@@ -238,11 +238,11 @@ export function CommandMenu({
         <DialogPrimitive.Content
           aria-label="Command menu"
           onKeyDown={handleKeyDown}
-          className="vire-command-content fixed left-1/2 top-[14vh] z-50 w-[calc(100%-2rem)] max-w-[540px] overflow-hidden rounded-[12px] bg-white shadow-[var(--shadow-dialog)] focus:outline-none"
+          className="opal-command-content fixed left-1/2 top-[14vh] z-50 w-[calc(100%-2rem)] max-w-[540px] overflow-hidden rounded-[12px] bg-white shadow-[var(--shadow-dialog)] focus:outline-none"
         >
-          <DialogPrimitive.Title className="sr-only">Vire Quick Search</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">Opal Quick Search</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">
-            Jump to pages, invoices, or toggle Accountant View and Protocol 30 Inspector.
+            Jump to pages, invoices, or toggle Opal Auditor View and Protocol 30 Inspector.
           </DialogPrimitive.Description>
 
           <div className="flex items-center gap-2.5 border-b border-[#141413]/[0.07] px-4 py-3">

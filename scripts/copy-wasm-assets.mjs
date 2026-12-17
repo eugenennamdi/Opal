@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PUB = join(ROOT, "apps/web/public");
 const BB_SRC = join(ROOT, "node_modules/@aztec/bb.js/dest/browser");
-const CIRCUITS_SRC = join(ROOT, "packages/vire-sdk/circuits");
+const CIRCUITS_SRC = join(ROOT, "packages/opal-sdk/circuits");
 const NOIR_ROOT = join(ROOT, "node_modules/@noir-lang");
 
 mkdirSync(join(PUB, "bb"), { recursive: true });

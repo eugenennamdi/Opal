@@ -1,14 +1,14 @@
 {
-  "name": "vire-stellar",
+  "name": "opal-stellar",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Confidential business treasury and Protocol 30 CAP-84 muxed invoicing infrastructure on Stellar",
+  "description": "Opal: confidential business payroll and Protocol 30 CAP-84 muxed invoicing on Stellar with auditor view keys and employee proof-of-income",
   "repository": {
     "type": "git",
-    "url": "https://github.com/eugenennamdi/Vire.git"
+    "url": "https://github.com/eugenennamdi/opal.git"
   },
-  "homepage": "https://github.com/eugenennamdi/Vire#readme",
+  "homepage": "https://github.com/eugenennamdi/opal#readme",
   "keywords": [
     "stellar",
     "soroban",
@@ -30,14 +30,14 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "test:contracts": "cargo test --manifest-path contracts/vire-vault/Cargo.toml",
-    "build:contracts": "stellar contract build --manifest-path contracts/vire-vault/Cargo.toml",
+    "test:contracts": "cargo test --manifest-path contracts/opal-treasury-vault/Cargo.toml",
+    "build:contracts": "stellar contract build --manifest-path contracts/opal-treasury-vault/Cargo.toml",
     "archive:contract": "stellar contract build archive --dry-run",
-    "build:sdk": "npm --workspace @vire/sdk run build",
+    "build:sdk": "npm --workspace @opal/sdk run build",
     "copy:assets": "node scripts/copy-wasm-assets.mjs",
     "deploy:testnet": "node scripts/deploy-testnet.mjs",
     "verify": "npm run build:sdk && node scripts/verify.mjs",
-    "dev": "npm run copy:assets && npm --workspace @vire/web run dev",
-    "build": "npm run build:sdk && npm run copy:assets && npm --workspace @vire/web run build"
+    "dev": "npm run copy:assets && npm --workspace @opal/web run dev",
+    "build": "npm run build:sdk && npm run copy:assets && npm --workspace @opal/web run build"
   }
 }

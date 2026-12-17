@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * Vire — One-Command Judge Verification (`npm run verify`)
+ * Opal — One-Command Judge Verification (`npm run verify`)
  *
  * Works with ZERO environment variables or secrets:
- *   - If `OZ_RELAYER_API_KEY` is set, submits confidential calls gaslessly via
- *     OpenZeppelin Relayer Channels (`https://channels.openzeppelin.com/testnet`).
+ *   - If `OPAL_RELAYER_API_KEY` (or `OZ_RELAYER_API_KEY`) is set, submits confidential calls
+ *     gaslessly via OpenZeppelin Relayer Channels (`https://channels.openzeppelin.com/testnet`).
  *   - If unset, automatically falls back to direct Stellar Protocol 30 Testnet RPC
  *     using the pre-funded Testnet sandbox accounts.
  *
  * Proves every claim end-to-end:
- *   1. Rust unit tests + 256 `proptest` fuzz invariants on `VireTreasuryVault` (SDK 30)
- *   2. Strict TypeScript build of `@vire/sdk` natively on `@stellar/stellar-sdk@17.4.0`
+ *   1. Rust unit tests + 256 `proptest` fuzz invariants on `OpalTreasuryVault` (SDK 30)
+ *   2. Strict TypeScript build of `@opal/sdk` natively on `@stellar/stellar-sdk@17.4.0`
  *   3. Live Protocol 30 Testnet reconciliation of seeded pooled invoices -> confidential payroll
  *   4. Fresh live on-chain round-trip:
  *        Create CAP-84 W-invoice -> Raw SAC transfer to W... -> Verify SAC `to_muxed_id` event
@@ -27,9 +27,9 @@ import {
   ChainClient,
   CircuitProver,
   MemoryStore,
+  OpalTransport,
+  OpalVaultClient,
   StateEngine,
-  VireTransport,
-  VireVaultClient,
   addressToField,
   auditTransfer,
   buildReconciliationReport,
@@ -42,7 +42,7 @@ import {
   generateRecipientKeys,
   invokeConfidentialMerge,
   invokeConfidentialTransfer,
-  keypairVireSigner,
+  keypairOpalSigner,
   loadCircuit,
   loadDisclosureCircuit,
   loadDisclosureVkPin,
@@ -51,33 +51,35 @@ import {
   pointFromBytes,
   proveRecipientDisclosure,
   verifyDisclosure,
-} from "../packages/vire-sdk/dist/node.js";
+} from "../packages/opal-sdk/dist/node.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const MANIFEST_PATH = join(ROOT, "packages/vire-sdk/src/deployment.testnet.json");
+const MANIFEST_PATH = join(ROOT, "packages/opal-sdk/src/deployment.testnet.json");
 
 function banner(title) {
   console.log(`\n━━━ ${title} ━━━`);
 }
 
 banner("1/4 Rust Contract Unit & Proptest Fuzz Suite (soroban-sdk 30.0.0)");
-execSync("cargo test --manifest-path contracts/vire-vault/Cargo.toml", {
+execSync("cargo test --manifest-path contracts/opal-treasury-vault/Cargo.toml", {
   cwd: ROOT,
   stdio: "inherit",
 });
-console.log("✓ All VireTreasuryVault unit tests + 256 proptest fuzz invariants passed");
+console.log("✓ All OpalTreasuryVault unit tests + 256 proptest fuzz invariants passed");
 
 banner("2/4 TypeScript SDK Strict Typecheck (@stellar/stellar-sdk 17.4.0)");
-execSync("npm --workspace @vire/sdk run typecheck", { cwd: ROOT, stdio: "inherit" });
-console.log("✓ @vire/sdk compiled & typechecked cleanly with zero errors");
+execSync("npm --workspace @opal/sdk run typecheck", { cwd: ROOT, stdio: "inherit" });
+console.log("✓ @opal/sdk compiled & typechecked cleanly with zero errors");
 
-banner("3/4 Live Protocol 30 Testnet Audit & X-Ray Reconciliation");
+banner("3/4 Live Protocol 30 Testnet Audit & Opal X-Ray Reconciliation");
 const deploy = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
-const relayerApiKey = process.env.OZ_RELAYER_API_KEY?.trim() || undefined;
+const relayerApiKey =
+  (process.env.OPAL_RELAYER_API_KEY ?? process.env.OZ_RELAYER_API_KEY)?.trim() || undefined;
 const relayerBaseUrl =
-  process.env.OZ_RELAYER_BASE_URL?.trim() || "https://channels.openzeppelin.com/testnet";
+  (process.env.OPAL_RELAYER_BASE_URL ?? process.env.OZ_RELAYER_BASE_URL)?.trim() ||
+  "https://channels.openzeppelin.com/testnet";
 
-const transport = new VireTransport({
+const transport = new OpalTransport({
   rpcUrl: deploy.rpcUrl,
   networkPassphrase: deploy.networkPassphrase,
   relayer: relayerApiKey ? { baseUrl: relayerBaseUrl, apiKey: relayerApiKey } : undefined,
@@ -91,10 +93,10 @@ console.log(
   }`,
 );
 console.log(`  Vault:              ${deploy.contracts.vault}`);
-console.log(`  vUSDC SAC:          ${deploy.contracts.underlyingSac}`);
+console.log(`  oUSDC SAC:          ${deploy.contracts.underlyingSac}`);
 console.log(`  Confidential Token: ${deploy.contracts.confidentialToken}`);
 
-const vault = new VireVaultClient({
+const vault = new OpalVaultClient({
   transport,
   vaultId: deploy.contracts.vault,
   underlyingSac: deploy.contracts.underlyingSac,
@@ -151,12 +153,12 @@ console.log(
 );
 
 banner("4/4 Live On-Chain E2E Round-Trip (W-Invoice -> Shield -> UltraHonk -> Auditor -> ZK Proof-of-Income)");
-const companySigner = keypairVireSigner(deploy.sandbox.company.secretKey, deploy.networkPassphrase);
-const customerSigner = keypairVireSigner(deploy.sandbox.customer.secretKey, deploy.networkPassphrase);
+const companySigner = keypairOpalSigner(deploy.sandbox.company.secretKey, deploy.networkPassphrase);
+const customerSigner = keypairOpalSigner(deploy.sandbox.customer.secretKey, deploy.networkPassphrase);
 const alice = deploy.sandbox.employees[0];
 
 const invoiceId = BigInt(5000 + Math.floor(Math.random() * 900_000));
-const verifyAmount = parseUsdc(125); // $125.00 vUSDC live verification invoice
+const verifyAmount = parseUsdc(125); // $125.00 oUSDC live verification invoice
 const wAddr = vault.invoiceAddress(invoiceId);
 const decoded = decodeInvoiceAddress(wAddr);
 assert.equal(decoded.contractId, deploy.contracts.vault);
@@ -169,7 +171,7 @@ const rawPay = await vault.payInvoiceRawSac({
   amount: verifyAmount,
   signer: customerSigner,
 });
-console.log(`  2. Raw vUSDC_SAC.transfer(Customer -> W_${invoiceId}, $125.00) tx: ${rawPay.hash} (${rawPay.mode})`);
+console.log(`  2. Raw oUSDC_SAC.transfer(Customer -> W_${invoiceId}, $125.00) tx: ${rawPay.hash} (${rawPay.mode})`);
 
 const newDeposits = await fetchMuxedDeposits(transport.server, {
   underlyingSac: deploy.contracts.underlyingSac,
@@ -186,7 +188,7 @@ const shieldRes = await vault.shieldToPayroll({
   invoiceIds: [invoiceId],
   signer: companySigner,
 });
-console.log(`  4. Proofless VireVault.shield_to_payroll($125.00) tx: ${shieldRes.hash} (${shieldRes.cpuInsns?.toLocaleString()} CPU)`);
+console.log(`  4. Proofless OpalTreasuryVault.shield_to_payroll($125.00) tx: ${shieldRes.hash} (${shieldRes.cpuInsns?.toLocaleString()} CPU)`);
 
 const mergeRes = await invokeConfidentialMerge({
   transport,
@@ -281,4 +283,4 @@ console.log(
   `  8. Employee ZK Proof of Income (disclose_recipient) proved in ${discProveMs}ms & cryptographically verified by 3rd party: ${formatUsdc(verified.amount)}!`,
 );
 
-console.log("\n✅ ALL VIRE VERIFICATION CHECKS PASSED ON STELLAR PROTOCOL 30 TESTNET!\n");
+console.log("\n✅ ALL OPAL VERIFICATION CHECKS PASSED ON STELLAR PROTOCOL 30 TESTNET!\n");

@@ -9,7 +9,7 @@ use soroban_sdk::{
     token, vec, Address, BytesN, Env, MuxedAddress,
 };
 
-use crate::{VaultError, VireTreasuryVault, VireTreasuryVaultClient};
+use crate::{OpalTreasuryVault, OpalTreasuryVaultClient, VaultError};
 
 /// Minimal mock of OpenZeppelin ConfidentialToken's `deposit` entrypoint for
 /// deterministic Rust unit & `proptest` fuzz verification. Verifies the exact
@@ -75,7 +75,7 @@ impl Fixture {
 
         let conf_id = env.register(MockConfidentialToken, (&token_id,));
         let vault_id = env.register(
-            VireTreasuryVault,
+            OpalTreasuryVault,
             (&admin, &treasury, &token_id, &conf_id),
         );
 
@@ -90,8 +90,8 @@ impl Fixture {
         }
     }
 
-    fn vault(&self) -> VireTreasuryVaultClient<'_> {
-        VireTreasuryVaultClient::new(&self.env, &self.vault_id)
+    fn vault(&self) -> OpalTreasuryVaultClient<'_> {
+        OpalTreasuryVaultClient::new(&self.env, &self.vault_id)
     }
 
     fn sac(&self) -> token::Client<'_> {
@@ -276,10 +276,10 @@ fn unauthorized_shield_is_rejected() {
     let admin = Address::generate(&env);
     let treasury = Address::generate(&env);
     let conf_id = env.register(MockConfidentialToken, (&token_id,));
-    let vault_id = env.register(VireTreasuryVault, (&admin, &treasury, &token_id, &conf_id));
+    let vault_id = env.register(OpalTreasuryVault, (&admin, &treasury, &token_id, &conf_id));
 
     // No auth mocked -> admin.require_auth() MUST trap!
-    VireTreasuryVaultClient::new(&env, &vault_id).shield_to_payroll(&100, &vec![&env]);
+    OpalTreasuryVaultClient::new(&env, &vault_id).shield_to_payroll(&100, &vec![&env]);
 }
 
 // ---------------------------------------------------------------------------

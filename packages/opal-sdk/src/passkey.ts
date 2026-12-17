@@ -15,19 +15,19 @@
 import { SmartAccountKit } from "smart-account-kit";
 import { SMART_ACCOUNT_TESTNET, STELLAR_TESTNET } from "./config.js";
 import { randomScalar } from "./confidential-core/crypto/field.js";
-import type { VireSigner } from "./transport.js";
+import type { OpalSigner } from "./transport.js";
 
-const PASSKEY_CONF_SK_PREFIX = "vire:passkey-conf-sk:v1:";
+const PASSKEY_CONF_SK_PREFIX = "opal:passkey-conf-sk:v1:";
 
 export interface ConnectedPasskeyWallet {
   contractId: string;
   credentialId: string;
   confidentialSkHex: string;
   kit: SmartAccountKit;
-  signer: VireSigner;
+  signer: OpalSigner;
 }
 
-export function createVireSmartAccountKit(params?: {
+export function createOpalSmartAccountKit(params?: {
   rpcUrl?: string;
   networkPassphrase?: string;
   relayerUrl?: string;
@@ -38,7 +38,7 @@ export function createVireSmartAccountKit(params?: {
     accountWasmHash: SMART_ACCOUNT_TESTNET.accountWasmHash,
     webauthnVerifierAddress: SMART_ACCOUNT_TESTNET.webauthnVerifier,
     relayerUrl: params?.relayerUrl ?? SMART_ACCOUNT_TESTNET.defaultRelayerProxy,
-    rpName: "Vire Confidential Treasury",
+    rpName: "Opal Confidential Treasury",
     rpId: typeof window !== "undefined" ? window.location.hostname : "localhost",
   });
 }
@@ -65,7 +65,7 @@ export function importPasskeyConfSk(contractId: string, skHex: string): void {
   }
 }
 
-function makePasskeySigner(kit: SmartAccountKit, contractId: string): VireSigner {
+function makePasskeySigner(kit: SmartAccountKit, contractId: string): OpalSigner {
   return {
     publicKey: contractId,
     isSmartAccount: true,
@@ -83,8 +83,8 @@ export async function createPasskeySmartAccount(
   userName: string,
   opts?: { relayerUrl?: string },
 ): Promise<ConnectedPasskeyWallet> {
-  const kit = createVireSmartAccountKit(opts);
-  const created = await kit.createWallet("Vire Treasury", userName, {
+  const kit = createOpalSmartAccountKit(opts);
+  const created = await kit.createWallet("Opal Treasury", userName, {
     autoSubmit: true,
   });
   if (created.submitResult && !created.submitResult.success) {
@@ -104,7 +104,7 @@ export async function createPasskeySmartAccount(
 export async function connectPasskeySmartAccount(opts?: {
   relayerUrl?: string;
 }): Promise<ConnectedPasskeyWallet> {
-  const kit = createVireSmartAccountKit(opts);
+  const kit = createOpalSmartAccountKit(opts);
   const connected = await kit.connectWallet();
   if (!connected?.contractId || !connected?.credentialId) {
     throw new Error("No Passkey Smart Account selected");

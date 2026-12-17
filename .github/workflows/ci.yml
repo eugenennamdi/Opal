@@ -23,7 +23,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: contracts/vire-vault -> target
+          workspaces: contracts/opal-treasury-vault -> target
 
       - name: Install Stellar CLI v30.0.1
         run: |
@@ -34,10 +34,10 @@ jobs:
           "$HOME/.local/bin/stellar" --version
 
       - name: Run unit & proptest fuzz tests (256 cases)
-        run: cargo test --manifest-path contracts/vire-vault/Cargo.toml
+        run: cargo test --manifest-path contracts/opal-treasury-vault/Cargo.toml
 
       - name: Build Protocol 30 Soroban WASM (wasm32v1-none)
-        run: stellar contract build --manifest-path contracts/vire-vault/Cargo.toml
+        run: stellar contract build --manifest-path contracts/opal-treasury-vault/Cargo.toml
 
       - name: Validate SEP-58 reproducible source archive
         run: stellar contract build archive --dry-run
@@ -56,8 +56,8 @@ jobs:
       - name: Install workspace dependencies
         run: npm ci
 
-      - name: Typecheck @vire/sdk (Protocol 30 / stellar-sdk@17.4.0)
-        run: npm --workspace @vire/sdk run typecheck
+      - name: Typecheck @opal/sdk (Protocol 30 / stellar-sdk@17.4.0)
+        run: npm --workspace @opal/sdk run typecheck
 
       - name: Build SDK, copy Noir/bb.js WASM assets, and bundle web app
         run: npm run build
