@@ -64,7 +64,7 @@ export function PasskeyModal({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
         <div>
-          <p className="text-xs font-medium text-[#7A7974]">Account Access</p>
+          <p className="text-xs font-medium text-[#667085]">Account Access</p>
           <DialogTitle className="mt-1">Sign in with FaceID or TouchID</DialogTitle>
           <DialogDescription>
             Create a seedless passkey account, or explore live Stellar Testnet transactions using
@@ -75,23 +75,23 @@ export function PasskeyModal({
         <div className="mt-5 space-y-4">
           <div className="opal-surface-subtle p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-[#141413]">
+              <span className="text-[13px] font-medium text-[#0B0D11]">
                 Opal Interactive Testnet Sandbox
               </span>
               <Tag tone="emerald" dot>
                 {connectedWallet ? "Available" : "Active"}
               </Tag>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#52514D]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#475467]">
               Pre-funded accounts for Opal Treasury, client checkout, three team members, and the
-              read-only auditor—running real live Stellar Testnet proofs with zero setup.
+              read-only auditor running live Stellar Testnet proofs with zero setup.
             </p>
           </div>
 
           {connectedWallet ? (
-            <div className="rounded-[10px] bg-[#EAF5F0]/70 p-4 shadow-[inset_0_0_0_1px_rgba(14,111,78,0.16)]">
+            <div className="rounded-[11px] bg-[#EDF7F6]/80 p-4 shadow-[inset_0_0_0_1px_rgba(10,107,99,0.18)]">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0E6F4E]">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0A6B63]">
                   <ShieldCheck size={15} weight="bold" />
                   Passkey account connected
                 </span>
@@ -100,11 +100,11 @@ export function PasskeyModal({
 
               <div className="mt-3.5 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#52514D]">Account ID</span>
+                  <span className="text-[#475467]">Account ID</span>
                   <CopyChip value={connectedWallet.contractId} explorerKind="contract" />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#52514D]">Private balance recovery key</span>
+                  <span className="text-[#475467]">Private balance recovery key</span>
                   <CopyChip
                     value={connectedWallet.confidentialSkHex}
                     display={`${connectedWallet.confidentialSkHex.slice(0, 12)}…`}
@@ -112,8 +112,8 @@ export function PasskeyModal({
                 </div>
               </div>
 
-              <p className="mt-3 text-[11.5px] leading-relaxed text-[#52514D]">
-                Save your private balance recovery key somewhere safe—it lets you decrypt your
+              <p className="mt-3 text-[11.5px] leading-relaxed text-[#475467]">
+                Save your private balance recovery key somewhere safe so you can decrypt your
                 private payroll history on a new device.
               </p>
 
@@ -128,17 +128,17 @@ export function PasskeyModal({
               </Button>
             </div>
           ) : (
-            <div className="rounded-[10px] bg-white p-4 shadow-[inset_0_0_0_1px_rgba(20,20,19,0.08)]">
+            <div className="rounded-[11px] bg-white p-4 shadow-[inset_0_0_0_1px_rgba(11,13,17,0.08)]">
               <div className="flex items-center gap-2">
-                <Fingerprint size={16} weight="bold" className="text-[#141413]" />
-                <span className="text-[13px] font-medium text-[#141413]">
+                <Fingerprint size={16} weight="bold" className="text-[#0B0D11]" />
+                <span className="text-[13px] font-medium text-[#0B0D11]">
                   Create your own passkey account
                 </span>
               </div>
 
-              <p className="mt-1.5 text-xs leading-relaxed text-[#52514D]">
-                Zero seed phrases and zero network fees—protected by your device biometrics and
-                Stellar Smart Accounts.
+              <p className="mt-1.5 text-xs leading-relaxed text-[#475467]">
+                Zero seed phrases and zero network fees, protected by device biometrics and Stellar
+                Smart Accounts.
               </p>
 
               <div className="mt-3.5">
@@ -152,7 +152,7 @@ export function PasskeyModal({
               </div>
 
               {error && (
-                <p className="mt-2.5 rounded-[7px] bg-[#FEF3F2] px-3 py-2 text-xs text-[#B42318]">
+                <p className="mt-2.5 rounded-[8px] bg-[#FEF3F2] px-3 py-2 text-xs text-[#B42318]">
                   {error}
                 </p>
               )}

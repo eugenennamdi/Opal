@@ -1,48 +1,50 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
-  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  /* Optical Swiss Neo-Grotesk + Tabular Ledger Monospace */
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
   --font-mono: "Geist Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-frame: #f1f0eb;
+  /* Cold Mineral Porcelain + Volcanic Obsidian + Opal Viridian */
+  --color-frame: #f2f4f7;
   --color-canvas: #ffffff;
-  --color-surface-subtle: #f7f6f2;
-  --color-ink: #141413;
-  --color-ink-secondary: #52514d;
-  --color-ink-muted: #7a7974;
-  --color-emerald: #0e6f4e;
-  --color-emerald-surface: #eaf5f0;
+  --color-surface-subtle: #f7f9fb;
+  --color-ink: #0b0d11;
+  --color-ink-secondary: #475467;
+  --color-ink-muted: #667085;
+  --color-opal: #0a6b63;
+  --color-opal-bright: #14b8a6;
+  --color-opal-surface: #edf7f6;
   --color-crimson: #b42318;
   --color-crimson-surface: #fef3f2;
-  --color-amber: #9a5b13;
-  --color-amber-surface: #fdf5e7;
+  --color-amber: #b45309;
+  --color-amber-surface: #fffbeb;
 }
 
 :root {
-  /* Emil Kowalski custom easing tokens */
+  /* Emil Kowalski & Apple HIG custom easing tokens */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* Layered warm obsidian hairline shadow system */
+  /* Layered cold-obsidian hairline shadow system (tinted to mineral ink, never muddy black) */
   --shadow-inset-canvas:
-    0 0 0 1px rgba(20, 20, 19, 0.07),
-    0 1px 2px rgba(20, 20, 19, 0.03),
-    0 12px 32px -12px rgba(20, 20, 19, 0.06);
+    0 0 0 1px rgba(11, 13, 17, 0.065),
+    0 1px 2px rgba(11, 13, 17, 0.03),
+    0 14px 36px -14px rgba(11, 13, 17, 0.07);
   --shadow-hairline:
-    0 0 0 1px rgba(20, 20, 19, 0.075),
-    0 1px 2px rgba(20, 20, 19, 0.025);
+    0 0 0 1px rgba(11, 13, 17, 0.07),
+    0 1px 2px rgba(11, 13, 17, 0.025);
   --shadow-hairline-hover:
-    0 0 0 1px rgba(20, 20, 19, 0.13),
-    0 3px 10px -2px rgba(20, 20, 19, 0.055);
+    0 0 0 1px rgba(11, 13, 17, 0.13),
+    0 6px 18px -6px rgba(11, 13, 17, 0.08);
   --shadow-dialog:
-    0 0 0 1px rgba(20, 20, 19, 0.09),
-    0 20px 50px -12px rgba(20, 20, 19, 0.2),
-    0 4px 14px -2px rgba(20, 20, 19, 0.06);
+    0 0 0 1px rgba(11, 13, 17, 0.09),
+    0 24px 60px -14px rgba(11, 13, 17, 0.24),
+    0 4px 16px -2px rgba(11, 13, 17, 0.06);
   --shadow-sheet:
-    -1px 0 0 rgba(20, 20, 19, 0.08),
-    -16px 0 40px -12px rgba(20, 20, 19, 0.12);
+    -1px 0 0 rgba(11, 13, 17, 0.08),
+    -20px 0 48px -14px rgba(11, 13, 17, 0.14);
 }
 
 @layer base {
@@ -60,13 +62,18 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-optical-sizing: auto;
   }
 
+  /* Sculpted Swiss Neo-Grotesk display typography (Apple-grade size-specific negative tracking) */
+  .font-display,
   .font-editorial {
-    font-family: var(--font-serif);
-    letter-spacing: -0.028em;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    letter-spacing: -0.038em;
     line-height: 1.06;
     text-wrap: balance;
+    font-optical-sizing: auto;
   }
 
   .tabular-nums {
@@ -74,36 +81,104 @@
   }
 
   :focus-visible {
-    outline: 2px solid rgba(20, 20, 19, 0.85);
+    outline: 2px solid rgba(11, 13, 17, 0.85);
     outline-offset: 2px;
   }
 }
 
-/* Whisper-subtle architectural paper texture */
+/* Whisper-subtle mineral silica micro-texture (fixed layer, zero scroll repaints) */
 .opal-grain {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 60;
-  opacity: 0.018;
+  opacity: 0.015;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* Floating Inset Workspace Canvas (Linear / Mercury / shadcn inset shell) */
+/* -------------------------------------------------------------------------- */
+/* Functional Apple Liquid Glass — Web Approximation                          */
+/* NOTE: Apple Liquid Glass is native to Apple platforms; these classes are   */
+/* honest web approximations using backdrop-filter, specular inner rims, and  */
+/* contrast-safe fallbacks, reserved strictly for floating chrome and the     */
+/* Opal X-Ray optical lens (never smeared onto data tables or financial rows).*/
+/* -------------------------------------------------------------------------- */
+
+.opal-glass-pill {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(246, 248, 251, 0.68) 100%);
+  backdrop-filter: blur(22px) saturate(185%) contrast(1.03);
+  -webkit-backdrop-filter: blur(22px) saturate(185%) contrast(1.03);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -1px 0 rgba(11, 13, 17, 0.04),
+    0 0 0 1px rgba(11, 13, 17, 0.08),
+    0 12px 32px -12px rgba(11, 13, 17, 0.14);
+}
+
+.opal-glass-chrome {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    var(--shadow-dialog);
+}
+
+.opal-glass-lens {
+  position: relative;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(237, 247, 246, 0.72) 100%);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(10, 107, 99, 0.18),
+    0 8px 24px -10px rgba(10, 107, 99, 0.14);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .opal-glass-pill,
+  .opal-glass-chrome {
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .opal-glass-lens {
+    background: #edf7f6;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Machined Double-Bezel Enclosure (Outer mineral tray + inner porcelain plate) */
+.opal-bezel {
+  border-radius: 18px;
+  padding: 5px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0%, rgba(226, 231, 237, 0.45) 100%);
+  box-shadow:
+    0 0 0 1px rgba(11, 13, 17, 0.075),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 20px 50px -20px rgba(11, 13, 17, 0.14);
+}
+
+/* Floating Inset Workspace Canvas */
 .opal-inset-canvas {
   background-color: var(--color-canvas);
   box-shadow: var(--shadow-inset-canvas);
   background-image: radial-gradient(
-    80% 340px at 50% 0%,
-    rgba(241, 240, 235, 0.45) 0%,
+    76% 320px at 50% 0%,
+    rgba(242, 244, 247, 0.55) 0%,
     rgba(255, 255, 255, 0) 100%
   );
 }
 
-/* Modular inner card inside the bright canvas */
+/* Modular inner card inside the porcelain canvas */
 .opal-surface {
   background-color: #ffffff;
-  border-radius: 12px;
+  border-radius: 13px;
   box-shadow: var(--shadow-hairline);
   transition: box-shadow 200ms var(--ease-out);
 }
@@ -111,28 +186,29 @@
 .opal-surface-subtle {
   background-color: var(--color-surface-subtle);
   border-radius: 10px;
-  box-shadow: inset 0 0 0 1px rgba(20, 20, 19, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(11, 13, 17, 0.06);
 }
 
-/* Swiss Bearer Certificate micro-guilloche hairline framing */
+/* Volcanic Obsidian Bearer Certificate & Optical Refraction Monolith Surface */
 .opal-certificate {
   background:
-    radial-gradient(110% 100% at 100% 0%, rgba(16, 185, 129, 0.09) 0%, rgba(20, 20, 19, 0) 58%),
-    linear-gradient(180deg, #191918 0%, #121211 100%);
+    radial-gradient(95% 115% at 96% 4%, rgba(20, 184, 166, 0.16) 0%, rgba(11, 13, 17, 0) 56%),
+    linear-gradient(154deg, #131720 0%, #0b0d11 58%, #090b0f 100%);
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
-    0 12px 32px -10px rgba(20, 20, 19, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 18px 42px -14px rgba(11, 13, 17, 0.42);
 }
 
 /* Tactile button physics (Emil: scale(0.97) on :active, explicit properties, never transition: all) */
 .opal-press {
   transition:
-    transform 160ms var(--ease-out),
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
     box-shadow 180ms var(--ease-out),
-    opacity 160ms ease;
+    opacity 150ms ease;
 }
 
 .opal-press:active:not(:disabled) {
@@ -283,7 +359,7 @@
   animation-delay: 105ms;
 }
 
-/* Cryptographic decode blur-focus pulse */
+/* Cryptographic decode optical focus pulse */
 @keyframes opalDecodeFocus {
   from {
     filter: blur(3px);
@@ -310,7 +386,7 @@
 }
 
 .opal-skeleton {
-  background: linear-gradient(90deg, #f2f1ec 25%, #f9f8f5 50%, #f2f1ec 75%);
+  background: linear-gradient(90deg, #edf0f4 25%, #f7f9fb 50%, #edf0f4 75%);
   background-size: 200% 100%;
   animation: opalShimmer 1.4s linear infinite;
 }

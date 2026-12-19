@@ -96,15 +96,15 @@ export function AuditorView({
 
   return (
     <div className="opal-stagger space-y-7">
-      {/* Header + Plain-English Opal X-Ray Switch */}
-      <div className="flex flex-col gap-4 border-b border-[#141413]/[0.07] pb-6 xl:flex-row xl:items-end xl:justify-between">
+      {/* Header + Opal X-Ray Optical Lens Switch */}
+      <div className="flex flex-col gap-4 border-b border-[#0B0D11]/[0.07] pb-6 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-[#7A7974]">
+          <p className="text-xs font-medium text-[#667085]">
             Opal X-Ray Ledger &amp; Auditor View
             {inspectorMode ? ` · Read-only auditor_id = ${snapshot.deployment.auditorId}` : ""}
           </p>
-          <h1 className="font-editorial mt-1.5 text-[32px] font-normal text-[#141413] sm:text-[36px]">
-            Public ledger vs. Opal Auditor View.
+          <h1 className="font-display mt-1.5 text-[30px] text-[#0B0D11] sm:text-[36px]">
+            Public ledger vs. <span className="text-[#0A6B63]">Opal Auditor View.</span>
           </h1>
         </div>
 
@@ -123,14 +123,19 @@ export function AuditorView({
         </div>
       </div>
 
-      {/* Clear Human Status Strip + Collapsible Manual Key Input */}
-      <section className="opal-surface overflow-hidden">
+      {/* Functional Optical Lens Status Bar + Collapsible Manual Key Input */}
+      <section
+        className={cn(
+          "overflow-hidden rounded-[13px] transition-all duration-200",
+          unlocked ? "opal-glass-lens" : "opal-surface",
+        )}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <Tag tone={unlocked ? "emerald" : "crimson"} dot>
               {unlocked ? "Opal Auditor View · Read-only" : "Opaque on public ledger"}
             </Tag>
-            <span className="text-xs text-[#52514D]">
+            <span className="text-xs text-[#475467]">
               {unlocked
                 ? "Your auditor can verify every dollar paid with zero ability to move or spend company funds."
                 : "Competitors and coworkers see that a payout happened, while every salary amount stays opaque."}
@@ -140,7 +145,7 @@ export function AuditorView({
           <button
             type="button"
             onClick={() => setShowManualKey((v) => !v)}
-            className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#52514D] transition-colors duration-150 hover:text-[#141413]"
+            className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#475467] transition-colors duration-150 hover:text-[#0B0D11]"
           >
             <Key size={13} weight="bold" />
             <span>{showManualKey ? "Hide view key" : "Use custom view key"}</span>
@@ -158,7 +163,7 @@ export function AuditorView({
         {showManualKey && (
           <form
             onSubmit={handleApplyManual}
-            className="opal-enter flex flex-wrap items-center gap-2 border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-5 py-3.5"
+            className="opal-enter flex flex-wrap items-center gap-2 border-t border-[#0B0D11]/[0.07] bg-white/90 px-5 py-3.5"
           >
             <Input
               type="text"
@@ -184,30 +189,30 @@ export function AuditorView({
 
       {/* Unified 4-Column Business Reconciliation Strip */}
       <section className="opal-surface overflow-hidden">
-        <div className="grid grid-cols-1 divide-y divide-[#141413]/[0.07] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <div className="grid grid-cols-1 divide-y divide-[#0B0D11]/[0.07] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
           <div className="p-5">
-            <p className="text-xs font-medium text-[#7A7974]">Collected from clients</p>
-            <p className="tabular-nums mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-[#141413]">
+            <p className="text-xs font-medium text-[#667085]">Collected from clients</p>
+            <p className="tabular-nums mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-[#0B0D11]">
               {formatUsdc(snapshot.report.totals.totalInboundMuxed)}
             </p>
-            <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
+            <p className="mt-1.5 text-[11.5px] text-[#667085]">
               {snapshot.report.inboundMuxedDeposits.length} settled deposits
             </p>
           </div>
 
           <div className="p-5">
-            <p className="text-xs font-medium text-[#7A7974]">Moved to payroll</p>
-            <p className="tabular-nums mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-[#141413]">
+            <p className="text-xs font-medium text-[#667085]">Moved to payroll</p>
+            <p className="tabular-nums mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-[#0B0D11]">
               {formatUsdc(snapshot.report.totals.totalShielded)}
             </p>
-            <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
+            <p className="mt-1.5 text-[11.5px] text-[#667085]">
               {snapshot.report.shieldBatches.length} funding batch
               {snapshot.report.shieldBatches.length === 1 ? "" : "es"}
             </p>
           </div>
 
-          <div className={cn("p-5 transition-colors duration-200", unlocked && "bg-[#EAF5F0]/50")}>
-            <p className="text-xs font-medium text-[#7A7974]">Paid to team</p>
+          <div className={cn("p-5 transition-colors duration-200", unlocked && "bg-[#EDF7F6]/65")}>
+            <p className="text-xs font-medium text-[#667085]">Paid to team</p>
             <div className="mt-2 flex items-center justify-start">
               <XRayAmount
                 unlocked={unlocked}
@@ -216,9 +221,9 @@ export function AuditorView({
                 value={formatUsdc(snapshot.report.totals.totalDecryptedPayrollOut)}
               />
             </div>
-            <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
+            <p className="mt-1.5 text-[11.5px] text-[#667085]">
               {unlocked ? (
-                <span className="inline-flex items-center gap-1 font-medium text-[#0E6F4E]">
+                <span className="inline-flex items-center gap-1 font-medium text-[#0A6B63]">
                   <ShieldCheck size={12} weight="bold" />
                   {inspectorMode ? "Dual-channel verified" : "Books reconciled"}
                 </span>
@@ -229,30 +234,30 @@ export function AuditorView({
           </div>
 
           <div className="p-5">
-            <p className="text-xs font-medium text-[#7A7974]">Operating balance</p>
-            <p className="tabular-nums mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-[#141413]">
+            <p className="text-xs font-medium text-[#667085]">Operating balance</p>
+            <p className="tabular-nums mt-2 font-mono text-[24px] font-medium tracking-[-0.03em] text-[#0B0D11]">
               {formatUsdc(snapshot.report.totals.unshieldedVaultBalance)}
             </p>
-            <p className="mt-1.5 text-[11.5px] text-[#7A7974]">
+            <p className="mt-1.5 text-[11.5px] text-[#667085]">
               {inspectorMode ? "Live SAC balance on C_vault" : "Remaining business balance"}
             </p>
           </div>
         </div>
       </section>
 
-      {/* Payroll Ledger Table (Plain English by default; full ciphertexts in Inspector Mode or drawer) */}
+      {/* Payroll Ledger Table */}
       <section className="opal-surface overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/[0.07] px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0B0D11]/[0.07] px-6 py-4">
           <div>
             <div className="flex items-baseline gap-2">
-              <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
+              <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#0B0D11]">
                 Opal X-Ray Ledger · Team payroll
               </h2>
-              <span className="font-mono text-xs text-[#7A7974]">
+              <span className="font-mono text-xs text-[#667085]">
                 {snapshot.report.payrollEntries.length}
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-[#7A7974]">
+            <p className="mt-0.5 text-xs text-[#667085]">
               {unlocked
                 ? "Showing exact decrypted salaries reconciled from Stellar. Click any row to inspect the cryptographic proof."
                 : "Public ledger view: unlock with the Opal Auditor View Key to reveal exact salaries without spend access."}
@@ -275,7 +280,7 @@ export function AuditorView({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#141413]/[0.07] bg-[#FBFBF9] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#7A7974]">
+              <tr className="border-b border-[#0B0D11]/[0.07] bg-[#F7F9FB] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#667085]">
                 <th className="px-6 py-3 font-medium">Receipt</th>
                 <th className="px-4 py-3 font-medium">From → Recipient</th>
                 <th className="px-4 py-3 font-medium">
@@ -287,43 +292,43 @@ export function AuditorView({
                 <th className="w-8 pr-4" aria-label="Inspect" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#141413]/[0.06]">
+            <tbody className="divide-y divide-[#0B0D11]/[0.06]">
               {snapshot.report.payrollEntries.map((row) => (
                 <tr
                   key={row.cursor}
                   onClick={() => setInspectedRow(row)}
-                  className="group cursor-pointer transition-colors duration-150 hover:bg-[#FAF9F6]"
+                  className="group cursor-pointer transition-colors duration-150 hover:bg-[#F7F9FB]"
                 >
                   <td className="whitespace-nowrap px-6 py-3.5">
-                    <div className="font-mono font-medium text-[#141413]">#{row.ledger}</div>
+                    <div className="font-mono font-medium text-[#0B0D11]">#{row.ledger}</div>
                     <div className="mt-1">
                       <CopyChip value={row.txHash} explorerKind="tx" />
                     </div>
                   </td>
 
                   <td className="px-4 py-3.5">
-                    <div className="text-[13px] font-medium text-[#141413]">
-                      {labelFor(row.from)} <span className="text-[#9A9993]">→</span>{" "}
+                    <div className="text-[13px] font-medium text-[#0B0D11]">
+                      {labelFor(row.from)} <span className="text-[#98A2B3]">→</span>{" "}
                       {labelFor(row.to)}
                     </div>
-                    <div className="mt-1 text-[11px] text-[#7A7974]">
+                    <div className="mt-1 text-[11px] text-[#667085]">
                       {row.type === "transfer" ? "Private payroll payout" : "Wallet cash-out"}
                     </div>
                   </td>
 
                   <td className="px-4 py-3.5">
                     {inspectorMode ? (
-                      <div className="font-mono text-[11px] leading-relaxed text-[#7A7974]">
+                      <div className="font-mono text-[11px] leading-relaxed text-[#667085]">
                         <div>
-                          <span className="text-[#9A9993]">r_e </span>
+                          <span className="text-[#98A2B3]">r_e </span>
                           {row.publicView.ephemeralKeyHex.slice(0, 18)}…
                         </div>
                         <div>
-                          <span className="text-[#9A9993]">v_tilde </span>
+                          <span className="text-[#98A2B3]">v_tilde </span>
                           {row.publicView.encryptedAmountHex.slice(0, 18)}…
                         </div>
                         <div>
-                          <span className="text-[#9A9993]">v_aud_s </span>
+                          <span className="text-[#98A2B3]">v_aud_s </span>
                           {row.publicView.auditorCipherHex.slice(0, 18)}…
                         </div>
                       </div>
@@ -332,7 +337,7 @@ export function AuditorView({
                         Verified match · Read-only
                       </Tag>
                     ) : (
-                      <span className="text-xs text-[#7A7974]">
+                      <span className="text-xs text-[#667085]">
                         Amount encrypted on Stellar
                       </span>
                     )}
@@ -341,12 +346,12 @@ export function AuditorView({
                   <td className="whitespace-nowrap px-6 py-3.5 text-right">
                     {row.type === "withdraw" && !unlocked ? (
                       <div className="inline-flex flex-col items-end text-right">
-                        <p className="tabular-nums font-mono text-[13.5px] font-medium text-[#141413]">
+                        <p className="tabular-nums font-mono text-[13.5px] font-medium text-[#0B0D11]">
                           {row.publicView.publicAmount !== undefined
                             ? formatUsdc(row.publicView.publicAmount)
                             : "Public"}
                         </p>
-                        <p className="mt-0.5 text-[10.5px] text-[#9A5B13]">
+                        <p className="mt-0.5 text-[10.5px] text-[#B45309]">
                           Public cash-out · Remaining hidden
                         </p>
                       </div>
@@ -367,7 +372,7 @@ export function AuditorView({
                     <CaretRight
                       size={13}
                       weight="bold"
-                      className="inline text-[#C4C3BD] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#141413]"
+                      className="inline text-[#CBD5E1] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#0B0D11]"
                     />
                   </td>
                 </tr>
@@ -380,26 +385,26 @@ export function AuditorView({
       {/* Supporting Accounting Anchors */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="opal-surface overflow-hidden">
-          <div className="flex items-baseline justify-between border-b border-[#141413]/[0.07] px-5 py-3.5">
-            <h3 className="text-[13px] font-semibold text-[#141413]">Client invoice deposits</h3>
-            <span className="font-mono text-xs text-[#7A7974]">
+          <div className="flex items-baseline justify-between border-b border-[#0B0D11]/[0.07] px-5 py-3.5">
+            <h3 className="text-[13px] font-semibold text-[#0B0D11]">Client invoice deposits</h3>
+            <span className="font-mono text-xs text-[#667085]">
               {snapshot.report.inboundMuxedDeposits.length}
             </span>
           </div>
-          <div className="divide-y divide-[#141413]/[0.06]">
+          <div className="divide-y divide-[#0B0D11]/[0.06]">
             {snapshot.report.inboundMuxedDeposits.slice(0, 8).map((d, idx) => (
               <div
                 key={`${d.txHash}-${idx}`}
                 className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
               >
                 <div>
-                  <span className="font-mono font-medium text-[#141413]">
+                  <span className="font-mono font-medium text-[#0B0D11]">
                     Invoice #{d.invoiceId.toString()}
                   </span>
-                  <span className="ml-2 text-[#7A7974]">{labelFor(d.from)}</span>
+                  <span className="ml-2 text-[#667085]">{labelFor(d.from)}</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <span className="tabular-nums font-mono font-medium text-[#141413]">
+                  <span className="tabular-nums font-mono font-medium text-[#0B0D11]">
                     {formatUsdc(d.amount)}
                   </span>
                   <CopyChip value={d.txHash} explorerKind="tx" />
@@ -410,28 +415,28 @@ export function AuditorView({
         </section>
 
         <section className="opal-surface overflow-hidden">
-          <div className="flex items-baseline justify-between border-b border-[#141413]/[0.07] px-5 py-3.5">
-            <h3 className="text-[13px] font-semibold text-[#141413]">Payroll funding batches</h3>
-            <span className="font-mono text-xs text-[#7A7974]">
+          <div className="flex items-baseline justify-between border-b border-[#0B0D11]/[0.07] px-5 py-3.5">
+            <h3 className="text-[13px] font-semibold text-[#0B0D11]">Payroll funding batches</h3>
+            <span className="font-mono text-xs text-[#667085]">
               {snapshot.report.shieldBatches.length}
             </span>
           </div>
-          <div className="divide-y divide-[#141413]/[0.06]">
+          <div className="divide-y divide-[#0B0D11]/[0.06]">
             {snapshot.report.shieldBatches.map((s) => (
               <div
                 key={s.txHash}
                 className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
               >
                 <div className="min-w-0 truncate">
-                  <span className="font-mono font-medium text-[#141413]">
+                  <span className="font-mono font-medium text-[#0B0D11]">
                     Batch #{s.batchId.toString()}
                   </span>
-                  <span className="ml-2 text-[#7A7974]">
+                  <span className="ml-2 text-[#667085]">
                     {s.invoiceIds.map((id) => `#${id}`).join(", ")}
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2.5">
-                  <span className="tabular-nums font-mono font-medium text-[#141413]">
+                  <span className="tabular-nums font-mono font-medium text-[#0B0D11]">
                     {formatUsdc(s.amount)}
                   </span>
                   <CopyChip value={s.txHash} explorerKind="tx" />
@@ -458,12 +463,12 @@ export function AuditorView({
           <div className="space-y-6">
             <div
               className={cn(
-                "flex items-center justify-between rounded-[10px] p-4 shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]",
-                unlocked && liveInspectedRow.auditorView ? "bg-[#EAF5F0]/65" : "bg-[#F7F6F2]",
+                "flex items-center justify-between rounded-[11px] p-4 shadow-[inset_0_0_0_1px_rgba(11,13,17,0.06)]",
+                unlocked && liveInspectedRow.auditorView ? "bg-[#EDF7F6]/75" : "bg-[#F7F9FB]",
               )}
             >
               <div>
-                <p className="text-xs font-medium text-[#7A7974]">
+                <p className="text-xs font-medium text-[#667085]">
                   {liveInspectedRow.type === "withdraw" && !unlocked
                     ? "Public cash-out amount (remaining balance hidden)"
                     : unlocked
@@ -474,7 +479,7 @@ export function AuditorView({
                   {liveInspectedRow.type === "withdraw" &&
                   !unlocked &&
                   liveInspectedRow.publicView.publicAmount !== undefined ? (
-                    <p className="tabular-nums font-mono text-[26px] font-medium leading-tight text-[#141413]">
+                    <p className="tabular-nums font-mono text-[26px] font-medium leading-tight text-[#0B0D11]">
                       {formatUsdc(liveInspectedRow.publicView.publicAmount)}
                     </p>
                   ) : (
@@ -511,18 +516,18 @@ export function AuditorView({
             </div>
 
             <div className="space-y-2.5 text-xs">
-              <p className="font-medium text-[#141413]">Accounts</p>
-              <div className="divide-y divide-[#141413]/[0.06] rounded-[10px] border border-[#141413]/[0.07]">
+              <p className="font-medium text-[#0B0D11]">Accounts</p>
+              <div className="divide-y divide-[#0B0D11]/[0.06] rounded-[11px] border border-[#0B0D11]/[0.07]">
                 <div className="flex items-center justify-between px-4 py-2.5">
-                  <span className="text-[#7A7974]">From</span>
+                  <span className="text-[#667085]">From</span>
                   <CopyChip value={liveInspectedRow.from} explorerKind="account" />
                 </div>
                 <div className="flex items-center justify-between px-4 py-2.5">
-                  <span className="text-[#7A7974]">To</span>
+                  <span className="text-[#667085]">To</span>
                   <CopyChip value={liveInspectedRow.to} explorerKind="account" />
                 </div>
                 <div className="flex items-center justify-between px-4 py-2.5">
-                  <span className="text-[#7A7974]">Integrity check</span>
+                  <span className="text-[#667085]">Integrity check</span>
                   {unlocked && liveInspectedRow.auditorView ? (
                     <Tag tone="emerald" dot>
                       Dual-channel verified
@@ -535,22 +540,22 @@ export function AuditorView({
             </div>
 
             <div className="space-y-2.5 text-xs">
-              <p className="font-medium text-[#141413]">On-chain encrypted payload (Grumpkin)</p>
-              <div className="space-y-3 rounded-[10px] border border-[#141413]/[0.07] bg-[#FAF9F6] p-4 font-mono text-[11px] break-all text-[#2F2F2C]">
+              <p className="font-medium text-[#0B0D11]">On-chain encrypted payload (Grumpkin)</p>
+              <div className="space-y-3 rounded-[11px] border border-[#0B0D11]/[0.07] bg-[#F7F9FB] p-4 font-mono text-[11px] break-all text-[#344054]">
                 <div>
-                  <span className="block text-[10px] uppercase text-[#8A8983]">
+                  <span className="block text-[10px] uppercase text-[#667085]">
                     r_e (Ephemeral public key)
                   </span>
                   {liveInspectedRow.publicView.ephemeralKeyHex}
                 </div>
-                <div className="border-t border-[#141413]/[0.06] pt-2.5">
-                  <span className="block text-[10px] uppercase text-[#8A8983]">
+                <div className="border-t border-[#0B0D11]/[0.06] pt-2.5">
+                  <span className="block text-[10px] uppercase text-[#667085]">
                     v_tilde (Encrypted payout amount)
                   </span>
                   {liveInspectedRow.publicView.encryptedAmountHex}
                 </div>
-                <div className="border-t border-[#141413]/[0.06] pt-2.5">
-                  <span className="block text-[10px] uppercase text-[#8A8983]">
+                <div className="border-t border-[#0B0D11]/[0.06] pt-2.5">
+                  <span className="block text-[10px] uppercase text-[#667085]">
                     v_aud_s (Auditor view channel)
                   </span>
                   {liveInspectedRow.publicView.auditorCipherHex}
@@ -562,7 +567,7 @@ export function AuditorView({
               href={`${STELLAR_TESTNET.explorerBaseUrl}/tx/${liveInspectedRow.txHash}`}
               target="_blank"
               rel="noreferrer"
-              className="opal-press flex items-center justify-between rounded-[9px] bg-[#141413] px-4 py-2.5 text-xs font-medium text-[#F8F8F6] hover:bg-[#272724]"
+              className="opal-press flex items-center justify-between rounded-[9px] bg-[#0B0D11] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#1A1E26]"
             >
               <span className="font-mono">
                 {liveInspectedRow.txHash.slice(0, 12)}…{liveInspectedRow.txHash.slice(-10)}

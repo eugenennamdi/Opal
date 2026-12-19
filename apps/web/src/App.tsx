@@ -43,6 +43,7 @@ import { PasskeyModal } from "./components/PasskeyModal";
 import { cn } from "./lib/utils";
 
 type RoleTab = "company" | "customer" | "employee" | "auditor";
+type AppSurface = "landing" | "workspace";
 
 const MOBILE_TABS: readonly SegmentOption<RoleTab>[] = [
   { id: "company", label: "Overview" },
@@ -51,7 +52,7 @@ const MOBILE_TABS: readonly SegmentOption<RoleTab>[] = [
   { id: "auditor", label: "Auditor" },
 ];
 
-function readInitialRoute(): { view: "landing" | "workspace"; tab: RoleTab } {
+function readInitialRoute(): { view: AppSurface; tab: RoleTab } {
   if (typeof window === "undefined") return { view: "landing", tab: "company" };
   const hash = window.location.hash.replace(/^#\/?/, "");
   if (!hash) return { view: "landing", tab: "company" };
@@ -70,7 +71,7 @@ function hashForTab(tab: RoleTab): string {
 
 export function App() {
   const initial = readInitialRoute();
-  const [surface, setSurface] = useState<"landing" | "workspace">(initial.view);
+  const [surface, setSurface] = useState<AppSurface>(initial.view);
   const [tab, setTab] = useState<RoleTab>(initial.tab);
   const [inspectorMode, setInspectorMode] = useState(false);
 
@@ -113,13 +114,18 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const onPop = () => {
+    const onRouteChange = () => {
       const next = readInitialRoute();
       setSurface(next.view);
       setTab(next.tab);
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("popstate", onRouteChange);
+    window.addEventListener("hashchange", onRouteChange);
+    return () => {
+      window.removeEventListener("popstate", onRouteChange);
+      window.removeEventListener("hashchange", onRouteChange);
+    };
   }, []);
 
   const refresh = useCallback(
@@ -384,9 +390,9 @@ export function App() {
             style: {
               fontFamily: "var(--font-sans)",
               background: "#FFFFFF",
-              color: "#141413",
-              border: "1px solid rgba(20, 20, 19, 0.09)",
-              borderRadius: "10px",
+              color: "#0B0D11",
+              border: "1px solid rgba(11, 13, 17, 0.09)",
+              borderRadius: "11px",
             },
           }}
         />
@@ -434,7 +440,7 @@ export function App() {
       icon: <Receipt size={15} weight={tab === "customer" ? "fill" : "regular"} />,
       meta:
         openInvoiceCount > 0 ? (
-          <span className="rounded-full bg-[#FDF5E7] px-1.5 py-px font-mono text-[10px] font-medium text-[#9A5B13]">
+          <span className="rounded-full bg-[#FFFBEB] px-1.5 py-px font-mono text-[10px] font-medium text-[#B45309] shadow-[inset_0_0_0_1px_rgba(180,83,9,0.16)]">
             {openInvoiceCount}
           </span>
         ) : null,
@@ -445,7 +451,7 @@ export function App() {
       shortcut: "3",
       icon: <UserCircle size={15} weight={tab === "employee" ? "fill" : "regular"} />,
       meta: snapshot ? (
-        <span className="font-mono text-[10.5px] text-[#8A8983]">{snapshot.employees.length}</span>
+        <span className="font-mono text-[10.5px] text-[#667085]">{snapshot.employees.length}</span>
       ) : null,
     },
     {
@@ -457,7 +463,7 @@ export function App() {
         <span
           className={cn(
             "h-1.5 w-1.5 rounded-full",
-            auditorUnlocked ? "bg-[#0E6F4E]" : "bg-[#B42318]/70",
+            auditorUnlocked ? "bg-[#0A6B63]" : "bg-[#B42318]/75",
           )}
         />
       ),
@@ -465,12 +471,12 @@ export function App() {
   ];
 
   return (
-    <div className="relative min-h-dvh bg-[#F1F0EB] text-[#141413]">
+    <div className="relative min-h-[100dvh] bg-[#F2F4F7] text-[#0B0D11]">
       <div className="opal-grain" aria-hidden="true" />
 
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-[8px] focus:bg-[#141413] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-[9px] focus:bg-[#0B0D11] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-white"
       >
         Skip to content
       </a>
@@ -482,17 +488,17 @@ export function App() {
           style: {
             fontFamily: "var(--font-sans)",
             background: "#FFFFFF",
-            color: "#141413",
-            border: "1px solid rgba(20, 20, 19, 0.09)",
-            borderRadius: "10px",
+            color: "#0B0D11",
+            border: "1px solid rgba(11, 13, 17, 0.09)",
+            borderRadius: "11px",
             boxShadow:
-              "0 8px 24px -4px rgba(20, 20, 19, 0.12), 0 2px 6px -1px rgba(20, 20, 19, 0.04)",
+              "0 10px 28px -6px rgba(11, 13, 17, 0.14), 0 2px 6px -1px rgba(11, 13, 17, 0.05)",
           },
         }}
       />
 
       {/* Mobile Top Bar (< lg) */}
-      <header className="sticky top-0 z-30 border-b border-[#141413]/[0.07] bg-[#F1F0EB]/90 px-4 py-2.5 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 border-b border-[#0B0D11]/[0.07] bg-[#F2F4F7]/90 px-4 py-2.5 backdrop-blur-md lg:hidden">
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
@@ -500,8 +506,8 @@ export function App() {
             className="flex cursor-pointer items-center gap-2 text-left"
           >
             <OpalMark />
-            <span className="text-[15px] font-semibold tracking-[-0.025em]">Opal</span>
-            <span className="text-xs text-[#7A7974]">Treasury</span>
+            <span className="text-[15.5px] font-semibold tracking-[-0.035em]">Opal</span>
+            <span className="text-xs text-[#667085]">Treasury</span>
           </button>
           <div className="flex items-center gap-1.5">
             <Button
@@ -552,9 +558,9 @@ export function App() {
       </header>
 
       {/* Desktop Inset Workspace Frame */}
-      <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col lg:flex-row lg:gap-2.5 lg:p-2.5">
+      <div className="mx-auto flex min-h-[100dvh] max-w-[1440px] flex-col lg:flex-row lg:gap-2.5 lg:p-2.5">
         {/* Left Sticky Workspace Rail */}
-        <aside className="hidden w-[236px] shrink-0 flex-col justify-between px-2 py-2.5 lg:sticky lg:top-2.5 lg:flex lg:h-[calc(100dvh-20px)]">
+        <aside className="hidden w-[238px] shrink-0 flex-col justify-between px-2 py-2.5 lg:sticky lg:top-2.5 lg:flex lg:h-[calc(100dvh-20px)]">
           <div className="space-y-5">
             {/* Brand + Return to Landing */}
             <div className="flex items-center justify-between px-2">
@@ -566,17 +572,17 @@ export function App() {
               >
                 <OpalMark />
                 <div className="leading-tight">
-                  <p className="text-[14.5px] font-semibold tracking-[-0.025em] text-[#141413]">
+                  <p className="text-[15px] font-semibold tracking-[-0.035em] text-[#0B0D11]">
                     Opal
                   </p>
-                  <p className="text-[11px] text-[#7A7974]">Opal Treasury</p>
+                  <p className="text-[11px] text-[#667085]">Opal Treasury</p>
                 </div>
               </button>
               <span
                 title="Live on Stellar Testnet"
-                className="inline-flex items-center gap-1 rounded-[6px] bg-white/70 px-1.5 py-0.5 text-[10px] font-medium text-[#52514D] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]"
+                className="inline-flex items-center gap-1 rounded-[7px] bg-white/80 px-1.5 py-0.5 text-[10px] font-medium text-[#475467] shadow-[inset_0_0_0_1px_rgba(11,13,17,0.06)]"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#0E6F4E]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#0A6B63]" />
                 Live
               </span>
             </div>
@@ -585,20 +591,20 @@ export function App() {
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[8px] bg-white/75 px-2.5 py-2 text-xs text-[#7A7974] shadow-[0_0_0_1px_rgba(20,20,19,0.07),0_1px_2px_rgba(20,20,19,0.02)] hover:bg-white hover:text-[#141413]"
+              className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[9px] bg-white/80 px-2.5 py-2 text-xs text-[#667085] shadow-[0_0_0_1px_rgba(11,13,17,0.07),0_1px_2px_rgba(11,13,17,0.025)] hover:bg-white hover:text-[#0B0D11]"
             >
               <span className="inline-flex items-center gap-2">
                 <MagnifyingGlass size={13} weight="bold" />
                 <span>Search…</span>
               </span>
-              <kbd className="rounded bg-[#F1F0EB] px-1.5 py-0.5 font-mono text-[10px] text-[#52514D]">
+              <kbd className="rounded bg-[#F2F4F7] px-1.5 py-0.5 font-mono text-[10px] text-[#475467]">
                 ⌘K
               </kbd>
             </button>
 
             {/* Primary Plain-English Navigation */}
             <nav aria-label="Workspace navigation" className="space-y-1">
-              <p className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[#8A8983]">
+              <p className="px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-[#667085]">
                 Workspace
               </p>
               {navItems.map((item) => {
@@ -610,16 +616,16 @@ export function App() {
                     onClick={() => navigateWorkspace(item.id)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "opal-press group flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-2 text-[13px] font-medium",
+                      "opal-press group flex w-full cursor-pointer items-center justify-between rounded-[9px] px-2.5 py-2 text-[13px] font-medium",
                       active
-                        ? "bg-white text-[#141413] shadow-[0_0_0_1px_rgba(20,20,19,0.07),0_1px_3px_rgba(20,20,19,0.04)]"
-                        : "text-[#52514D] hover:bg-[#141413]/[0.045] hover:text-[#141413]",
+                        ? "bg-white text-[#0B0D11] shadow-[0_0_0_1px_rgba(11,13,17,0.07),0_1px_3px_rgba(11,13,17,0.05)]"
+                        : "text-[#475467] hover:bg-[#0B0D11]/[0.045] hover:text-[#0B0D11]",
                     )}
                   >
                     <span className="flex items-center gap-2.5">
                       <span
                         className={
-                          active ? "text-[#141413]" : "text-[#7A7974] group-hover:text-[#141413]"
+                          active ? "text-[#0B0D11]" : "text-[#667085] group-hover:text-[#0B0D11]"
                         }
                       >
                         {item.icon}
@@ -634,7 +640,7 @@ export function App() {
                       )}
                       <kbd
                         className={cn(
-                          "hidden rounded-[4px] border border-[#141413]/12 bg-white px-1.5 py-px font-mono text-[10px] text-[#52514D] shadow-[0_1px_0_rgba(20,20,19,0.06)] group-hover:inline-flex",
+                          "hidden rounded-[4px] border border-[#0B0D11]/12 bg-white px-1.5 py-px font-mono text-[10px] text-[#475467] shadow-[0_1px_0_rgba(11,13,17,0.06)] group-hover:inline-flex",
                           !item.meta && "opacity-0 group-hover:opacity-100",
                         )}
                       >
@@ -647,22 +653,26 @@ export function App() {
             </nav>
 
             {/* Technical Judge Switch: Protocol 30 / Proof Inspector */}
-            <div className="space-y-2 border-t border-[#141413]/[0.07] pt-4">
+            <div className="space-y-2 border-t border-[#0B0D11]/[0.07] pt-4">
               <button
                 type="button"
                 role="switch"
                 aria-checked={inspectorMode}
                 onClick={() => setInspectorMode((v) => !v)}
-                className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 py-2 text-left text-xs font-medium text-[#52514D] hover:bg-[#141413]/[0.045] hover:text-[#141413]"
+                className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[9px] px-2.5 py-2 text-left text-xs font-medium text-[#475467] hover:bg-[#0B0D11]/[0.045] hover:text-[#0B0D11]"
               >
                 <span className="inline-flex items-center gap-2">
-                  <Code size={14} weight="bold" className={inspectorMode ? "text-[#0E6F4E]" : "text-[#7A7974]"} />
+                  <Code
+                    size={14}
+                    weight="bold"
+                    className={inspectorMode ? "text-[#0A6B63]" : "text-[#667085]"}
+                  />
                   <span>Protocol 30 Inspector</span>
                 </span>
                 <span
                   className={cn(
                     "inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors duration-150",
-                    inspectorMode ? "bg-[#0E6F4E]" : "bg-[#D4D3CE]",
+                    inspectorMode ? "bg-[#0A6B63]" : "bg-[#CBD5E1]",
                   )}
                 >
                   <span
@@ -675,11 +685,11 @@ export function App() {
               </button>
 
               {inspectorMode && (
-                <div className="opal-enter space-y-2 rounded-[10px] bg-white/70 p-3 text-[11px] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.07)]">
+                <div className="opal-enter space-y-2 rounded-[11px] bg-white/80 p-3 text-[11px] shadow-[inset_0_0_0_1px_rgba(11,13,17,0.07)]">
                   {snapshot ? (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[#7A7974]">Vault</span>
+                        <span className="text-[#667085]">Vault</span>
                         <CopyChip
                           value={snapshot.deployment.contracts.vault}
                           display={`${snapshot.deployment.contracts.vault.slice(0, 5)}…${snapshot.deployment.contracts.vault.slice(-4)}`}
@@ -687,7 +697,7 @@ export function App() {
                         />
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[#7A7974]">oUSDC</span>
+                        <span className="text-[#667085]">oUSDC</span>
                         <CopyChip
                           value={snapshot.deployment.contracts.underlyingSac}
                           display={`${snapshot.deployment.contracts.underlyingSac.slice(0, 5)}…${snapshot.deployment.contracts.underlyingSac.slice(-4)}`}
@@ -695,7 +705,7 @@ export function App() {
                         />
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[#7A7974]">Token</span>
+                        <span className="text-[#667085]">Token</span>
                         <CopyChip
                           value={snapshot.deployment.contracts.confidentialToken}
                           display={`${snapshot.deployment.contracts.confidentialToken.slice(0, 5)}…${snapshot.deployment.contracts.confidentialToken.slice(-4)}`}
@@ -703,7 +713,7 @@ export function App() {
                         />
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[#7A7974]">
+                        <span className="text-[#667085]">
                           Auditor #{snapshot.deployment.auditorId}
                         </span>
                         <CopyChip
@@ -712,15 +722,15 @@ export function App() {
                           explorerKind="contract"
                         />
                       </div>
-                      <div className="flex items-center justify-between gap-2 border-t border-[#141413]/[0.06] pt-2 font-mono text-[10.5px]">
-                        <span className="text-[#7A7974]">Ledger</span>
-                        <span className="tabular-nums text-[#141413]">#{snapshot.latestLedger}</span>
+                      <div className="flex items-center justify-between gap-2 border-t border-[#0B0D11]/[0.06] pt-2 font-mono text-[10.5px]">
+                        <span className="text-[#667085]">Ledger</span>
+                        <span className="tabular-nums text-[#0B0D11]">#{snapshot.latestLedger}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
-                        <span className="text-[#7A7974]">Prover</span>
+                        <span className="text-[#667085]">Prover</span>
                         <span
                           className={
-                            proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : "text-[#7A7974]"
+                            proverCaps.crossOriginIsolated ? "text-[#0A6B63]" : "text-[#667085]"
                           }
                         >
                           {proverCaps.crossOriginIsolated
@@ -729,8 +739,8 @@ export function App() {
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
-                        <span className="text-[#7A7974]">Relay</span>
-                        <span className="text-[#52514D]">
+                        <span className="text-[#667085]">Relay</span>
+                        <span className="text-[#475467]">
                           {snapshot.submissionMode === "relayer" ? "OZ Channels" : "Direct RPC"}
                         </span>
                       </div>
@@ -751,29 +761,29 @@ export function App() {
             <button
               type="button"
               onClick={() => setPasskeyOpen(true)}
-              className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[9px] bg-[#141413] px-3 py-2.5 text-left text-xs text-[#F8F8F6] shadow-[0_1px_3px_rgba(20,20,19,0.2)] hover:bg-[#262623]"
+              className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[10px] bg-[#0B0D11] px-3 py-2.5 text-left text-xs text-white shadow-[0_1px_3px_rgba(11,13,17,0.22)] hover:bg-[#1A1E26]"
             >
               <span className="flex items-center gap-2 font-medium">
                 <Fingerprint
                   size={15}
                   weight="bold"
-                  className={connectedPasskey ? "text-[#34D399]" : "text-[#F8F8F6]"}
+                  className={connectedPasskey ? "text-[#14B8A6]" : "text-white"}
                 />
                 <span>{connectedPasskey ? "Passkey signed in" : "Passkey sign-in"}</span>
               </span>
-              <LockSimple size={12} weight="bold" className="text-[#8A8983]" />
+              <LockSimple size={12} weight="bold" className="text-[#98A2B3]" />
             </button>
 
             <button
               type="button"
               disabled={loading || syncing || busy}
               onClick={() => void refresh()}
-              className="opal-press flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[11.5px] font-medium text-[#7A7974] hover:bg-[#141413]/[0.045] hover:text-[#141413] disabled:opacity-40"
+              className="opal-press flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[11.5px] font-medium text-[#667085] hover:bg-[#0B0D11]/[0.045] hover:text-[#0B0D11] disabled:opacity-40"
             >
               <ArrowsClockwise
                 size={13}
                 weight="bold"
-                className={syncing || loading ? "opal-spin-fast text-[#141413]" : undefined}
+                className={syncing || loading ? "opal-spin-fast text-[#0B0D11]" : undefined}
               />
               <span>{syncing ? "Refreshing…" : "Refresh balances"}</span>
             </button>
@@ -844,14 +854,14 @@ export function App() {
           </div>
 
           {/* Quiet Inset Canvas Footer */}
-          <footer className="border-t border-[#141413]/[0.06] px-5 py-4 text-[11px] text-[#8A8983] sm:px-8 lg:px-10">
+          <footer className="border-t border-[#0B0D11]/[0.06] px-5 py-4 text-[11px] text-[#667085] sm:px-8 lg:px-10">
             <div className="mx-auto flex max-w-[1060px] flex-wrap items-center justify-between gap-3">
               <span>Opal · Confidential Business Payroll &amp; Invoicing · Built on Stellar</span>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setInspectorMode((v) => !v)}
-                  className="cursor-pointer font-medium text-[#52514D] hover:text-[#141413]"
+                  className="cursor-pointer font-medium text-[#475467] hover:text-[#0B0D11]"
                 >
                   {inspectorMode ? "Hide Protocol 30 Inspector" : "Inspect Protocol 30 Proofs"}
                 </button>
@@ -859,7 +869,7 @@ export function App() {
                 {inspectorMode ? (
                   <span className="font-mono">
                     Testnet ·{" "}
-                    <span className={proverCaps.crossOriginIsolated ? "text-[#0E6F4E]" : undefined}>
+                    <span className={proverCaps.crossOriginIsolated ? "text-[#0A6B63]" : undefined}>
                       {proverCaps.crossOriginIsolated
                         ? `Browser ZK Ready (${proverCaps.threads}T)`
                         : "Browser ZK Ready"}

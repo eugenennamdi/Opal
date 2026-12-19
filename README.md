@@ -56,6 +56,7 @@ flowchart LR
 | [`packages/opal-sdk/`](packages/opal-sdk/) | Unified Protocol 30 TypeScript SDK natively on `@stellar/stellar-sdk@17.4.0` (`muxed.ts`, `vault.ts`, `confidential-ops.ts`, `transport.ts`, `reconcile.ts`, `passkey.ts`, Noir circuits & VKs) + `node:test` unit suite |
 | [`apps/web/`](apps/web/) | React 19 + Vite web application with COOP/COEP browser WASM prover, interactive Testnet sandbox, Opal X-Ray Ledger, Passkey Smart Account modal, and `/api/relay` serverless proxy |
 | [`scripts/`](scripts/) | `verify.mjs` (1-command full-stack live Testnet verifier), `deploy-testnet.mjs` (full Protocol 30 deployer & seeder), `copy-wasm-assets.mjs` |
+| [`brand-kit/`](brand-kit/) | Official `04A Aperture Monolith` SVG marks, wordmark lockups, construction blueprint, social OG assets, and design tokens (`tokens.json`) |
 | [`AGENTS.md`](AGENTS.md) | Machine-readable commands and architecture invariants for auditors and coding agents |
 | [`SECURITY.md`](SECURITY.md) | Cryptographic threat model, contract invariants, Soroban CPU limits, and mainnet hardening checklist |
 

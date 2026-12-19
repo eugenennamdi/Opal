@@ -5,49 +5,27 @@ import { ArrowUpRight, Check, Copy, LockSimple, X } from "@phosphor-icons/react"
 import { STELLAR_TESTNET } from "@opal/sdk";
 import { cn } from "../../lib/utils";
 
-/* -------------------------------------------------------------------------- */
-/* Brand Mark — Faceted Opal Prism (Opaque Exterior, Clear Emerald Core)      */
-/* -------------------------------------------------------------------------- */
-
-export function OpalMark({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 28 28"
-      fill="none"
-      aria-hidden="true"
-      className={cn("h-7 w-7 shrink-0", className)}
-    >
-      <rect width="28" height="28" rx="7" fill="#141413" />
-      <polygon
-        points="14,5.75 21.25,10 21.25,18 14,22.25 6.75,18 6.75,10"
-        stroke="#F8F8F6"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-      <polygon points="14,9.8 17.6,14 14,18.2 10.4,14" fill="#10B981" />
-    </svg>
-  );
-}
+export { OpalMark, OpalWordmark, type OpalMarkVariant } from "./brand";
 
 /* -------------------------------------------------------------------------- */
-/* Button (shadcn CVA + Emil tactile press physics)                           */
+/* Button (shadcn CVA + Emil tactile press physics + Volcanic Obsidian ink)   */
 /* -------------------------------------------------------------------------- */
 
 const buttonVariants = cva(
-  "opal-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium select-none disabled:pointer-events-none disabled:opacity-40 cursor-pointer",
+  "opal-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] font-medium select-none disabled:pointer-events-none disabled:opacity-40 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-[#141413] text-[#F8F8F6] shadow-[0_1px_2px_rgba(20,20,19,0.16),inset_0_1px_0_rgba(255,255,255,0.08)] hover:bg-[#272724]",
+          "bg-[#0B0D11] text-white shadow-[0_1px_2px_rgba(11,13,17,0.2),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-[#1A1E26]",
         secondary:
-          "bg-white text-[#141413] shadow-[0_0_0_1px_rgba(20,20,19,0.11),0_1px_2px_rgba(20,20,19,0.035)] hover:bg-[#F7F6F2]",
+          "bg-white text-[#0B0D11] shadow-[0_0_0_1px_rgba(11,13,17,0.11),0_1px_2px_rgba(11,13,17,0.04)] hover:bg-[#F7F9FB]",
         ghost:
-          "bg-transparent text-[#52514D] hover:bg-[#141413]/[0.05] hover:text-[#141413]",
+          "bg-transparent text-[#475467] hover:bg-[#0B0D11]/[0.05] hover:text-[#0B0D11]",
         emerald:
-          "bg-[#0E6F4E] text-white shadow-[0_1px_2px_rgba(14,111,78,0.22),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-[#0B5B40]",
+          "bg-[#0A6B63] text-white shadow-[0_1px_2px_rgba(10,107,99,0.26),inset_0_1px_0_rgba(255,255,255,0.16)] hover:bg-[#085852]",
         darkGhost:
-          "bg-white/10 text-[#F8F8F6] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] hover:bg-white/15",
+          "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] hover:bg-white/16",
       },
       size: {
         sm: "h-8 px-2.5 text-xs",
@@ -71,7 +49,7 @@ export function Button({ className, variant, size, ...props }: ButtonProps) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Form Controls                                                              */
+/* Form Controls (WCAG AA contrast calibrated for Cold Mineral surfaces)      */
 /* -------------------------------------------------------------------------- */
 
 export function FieldLabel({
@@ -85,8 +63,8 @@ export function FieldLabel({
 }) {
   return (
     <div className={cn("mb-1.5 flex items-baseline justify-between gap-2", className)}>
-      <span className="text-xs font-medium text-[#52514D]">{children}</span>
-      {hint && <span className="font-mono text-[11px] text-[#7A7974]">{hint}</span>}
+      <span className="text-xs font-medium text-[#475467]">{children}</span>
+      {hint && <span className="font-mono text-[11px] text-[#667085]">{hint}</span>}
     </div>
   );
 }
@@ -100,9 +78,9 @@ export function Input({
     return (
       <input
         className={cn(
-          "h-9 w-full rounded-[8px] bg-[#F7F6F2] px-3 text-[13px] text-[#141413] placeholder:text-[#9A9993]",
-          "shadow-[inset_0_0_0_1px_rgba(20,20,19,0.09)] transition-[box-shadow,background-color] duration-150 ease-out",
-          "hover:shadow-[inset_0_0_0_1px_rgba(20,20,19,0.17)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none",
+          "h-9 w-full rounded-[9px] bg-[#F7F9FB] px-3 text-[13px] text-[#0B0D11] placeholder:text-[#667085]",
+          "shadow-[inset_0_0_0_1px_rgba(11,13,17,0.1)] transition-[box-shadow,background-color] duration-150 ease-out",
+          "hover:shadow-[inset_0_0_0_1px_rgba(11,13,17,0.18)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(11,13,17,0.75)] focus:outline-none",
           className,
         )}
         {...props}
@@ -113,14 +91,14 @@ export function Input({
     <div className="relative">
       <input
         className={cn(
-          "h-9 w-full rounded-[8px] bg-[#F7F6F2] pl-3 pr-16 text-[13px] text-[#141413] placeholder:text-[#9A9993]",
-          "shadow-[inset_0_0_0_1px_rgba(20,20,19,0.09)] transition-[box-shadow,background-color] duration-150 ease-out",
-          "hover:shadow-[inset_0_0_0_1px_rgba(20,20,19,0.17)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none",
+          "h-9 w-full rounded-[9px] bg-[#F7F9FB] pl-3 pr-16 text-[13px] text-[#0B0D11] placeholder:text-[#667085]",
+          "shadow-[inset_0_0_0_1px_rgba(11,13,17,0.1)] transition-[box-shadow,background-color] duration-150 ease-out",
+          "hover:shadow-[inset_0_0_0_1px_rgba(11,13,17,0.18)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(11,13,17,0.75)] focus:outline-none",
           className,
         )}
         {...props}
       />
-      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] font-medium text-[#7A7974]">
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] font-medium text-[#667085]">
         {suffix}
       </span>
     </div>
@@ -135,9 +113,9 @@ export function Select({
   return (
     <select
       className={cn(
-        "h-9 w-full cursor-pointer rounded-[8px] bg-[#F7F6F2] px-3 text-[13px] text-[#141413]",
-        "shadow-[inset_0_0_0_1px_rgba(20,20,19,0.09)] transition-[box-shadow,background-color] duration-150 ease-out",
-        "hover:shadow-[inset_0_0_0_1px_rgba(20,20,19,0.17)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(20,20,19,0.65)] focus:outline-none",
+        "h-9 w-full cursor-pointer rounded-[9px] bg-[#F7F9FB] px-3 text-[13px] text-[#0B0D11]",
+        "shadow-[inset_0_0_0_1px_rgba(11,13,17,0.1)] transition-[box-shadow,background-color] duration-150 ease-out",
+        "hover:shadow-[inset_0_0_0_1px_rgba(11,13,17,0.18)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(11,13,17,0.75)] focus:outline-none",
         className,
       )}
       {...props}
@@ -154,11 +132,11 @@ export function Select({
 export type TagTone = "neutral" | "emerald" | "crimson" | "amber" | "dark";
 
 const TAG_STYLES: Record<TagTone, string> = {
-  neutral: "bg-[#F3F2EE] text-[#52514D] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]",
-  emerald: "bg-[#EAF5F0] text-[#0E6F4E] shadow-[inset_0_0_0_1px_rgba(14,111,78,0.14)]",
+  neutral: "bg-[#F2F4F7] text-[#475467] shadow-[inset_0_0_0_1px_rgba(11,13,17,0.06)]",
+  emerald: "bg-[#EDF7F6] text-[#0A6B63] shadow-[inset_0_0_0_1px_rgba(10,107,99,0.16)]",
   crimson: "bg-[#FEF3F2] text-[#B42318] shadow-[inset_0_0_0_1px_rgba(180,35,24,0.14)]",
-  amber: "bg-[#FDF5E7] text-[#9A5B13] shadow-[inset_0_0_0_1px_rgba(154,91,19,0.14)]",
-  dark: "bg-white/10 text-[#E6E5E0] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]",
+  amber: "bg-[#FFFBEB] text-[#B45309] shadow-[inset_0_0_0_1px_rgba(180,83,9,0.16)]",
+  dark: "bg-white/10 text-[#E5E9F0] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]",
 };
 
 export function Tag({
@@ -174,18 +152,18 @@ export function Tag({
 }) {
   const dotColor =
     tone === "emerald"
-      ? "bg-[#0E6F4E]"
+      ? "bg-[#0A6B63]"
       : tone === "crimson"
         ? "bg-[#B42318]"
         : tone === "amber"
-          ? "bg-[#9A5B13]"
+          ? "bg-[#B45309]"
           : tone === "dark"
-            ? "bg-[#10B981]"
-            : "bg-[#7A7974]";
+            ? "bg-[#14B8A6]"
+            : "bg-[#667085]";
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[11px] font-medium leading-4",
+        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2 py-0.5 text-[11px] font-medium leading-4",
         TAG_STYLES[tone],
         className,
       )}
@@ -269,8 +247,8 @@ export function SegmentedControl<T extends string>({
 
   const activeLayerStyles =
     variant === "ink"
-      ? "bg-[#141413] text-[#F8F8F6]"
-      : "bg-white text-[#141413] shadow-[0_0_0_1px_rgba(20,20,19,0.06),0_1px_2px_rgba(20,20,19,0.06)]";
+      ? "bg-[#0B0D11] text-white shadow-[0_1px_2px_rgba(11,13,17,0.2)]"
+      : "bg-white text-[#0B0D11] shadow-[0_0_0_1px_rgba(11,13,17,0.06),0_1px_3px_rgba(11,13,17,0.07)]";
 
   return (
     <div
@@ -278,7 +256,7 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "relative inline-flex items-center rounded-[9px] bg-[#EFECE6]/90 p-[3px] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)]",
+        "relative inline-flex items-center rounded-[10px] bg-[#E8ECF1]/85 p-[3px] shadow-[inset_0_0_0_1px_rgba(11,13,17,0.06)]",
         className,
       )}
     >
@@ -295,12 +273,12 @@ export function SegmentedControl<T extends string>({
               aria-selected={isActive}
               type="button"
               onClick={() => onChange(opt.id)}
-              className="relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1.5 text-xs font-medium text-[#666560] transition-colors duration-150 hover:text-[#141413]"
+              className="relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1.5 text-xs font-medium text-[#475467] transition-colors duration-150 hover:text-[#0B0D11]"
             >
               {opt.icon}
               <span>{opt.label}</span>
               {opt.shortcut && (
-                <kbd className="hidden rounded bg-[#141413]/[0.05] px-1 py-px font-mono text-[10px] text-[#7A7974] lg:inline">
+                <kbd className="hidden rounded bg-[#0B0D11]/[0.05] px-1 py-px font-mono text-[10px] text-[#667085] lg:inline">
                   {opt.shortcut}
                 </kbd>
               )}
@@ -331,8 +309,8 @@ export function SegmentedControl<T extends string>({
                   className={cn(
                     "hidden rounded px-1 py-px font-mono text-[10px] lg:inline",
                     variant === "ink"
-                      ? "bg-white/15 text-[#F8F8F6]/80"
-                      : "bg-[#141413]/[0.06] text-[#52514D]",
+                      ? "bg-white/15 text-white/80"
+                      : "bg-[#0B0D11]/[0.06] text-[#475467]",
                   )}
                 >
                   {opt.shortcut}
@@ -394,7 +372,7 @@ export function CopyChip({
     <span
       className={cn(
         "inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-[11.5px]",
-        dark ? "text-[#D4D3CE]" : "text-[#52514D]",
+        dark ? "text-[#CBD5E1]" : "text-[#475467]",
         className,
       )}
     >
@@ -403,10 +381,10 @@ export function CopyChip({
         onClick={onCopy}
         title={`Copy ${value}`}
         className={cn(
-          "opal-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 py-0.5",
+          "opal-press inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2 py-0.5",
           dark
-            ? "bg-white/10 text-[#F8F8F6] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] hover:bg-white/15"
-            : "bg-[#F3F2EE] shadow-[inset_0_0_0_1px_rgba(20,20,19,0.06)] hover:bg-[#EAE8E2] hover:text-[#141413]",
+            ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] hover:bg-white/16"
+            : "bg-[#F2F4F7] shadow-[inset_0_0_0_1px_rgba(11,13,17,0.06)] hover:bg-[#E7EBF0] hover:text-[#0B0D11]",
         )}
       >
         <span>{display ?? truncateMid(value)}</span>
@@ -416,7 +394,7 @@ export function CopyChip({
             weight="regular"
             className={cn(
               "opal-icon-morph absolute",
-              dark ? "text-[#A8A7A1]" : "text-[#7A7974]",
+              dark ? "text-[#98A2B3]" : "text-[#667085]",
               copied ? "scale-75 opacity-0 blur-[2px]" : "scale-100 opacity-100 blur-0",
             )}
           />
@@ -425,7 +403,7 @@ export function CopyChip({
             weight="bold"
             className={cn(
               "opal-icon-morph absolute",
-              dark ? "text-[#34D399]" : "text-[#0E6F4E]",
+              dark ? "text-[#14B8A6]" : "text-[#0A6B63]",
               copied ? "scale-100 opacity-100 blur-0" : "scale-75 opacity-0 blur-[2px]",
             )}
           />
@@ -441,8 +419,8 @@ export function CopyChip({
           className={cn(
             "inline-flex h-5 w-5 items-center justify-center rounded-[5px] transition-colors duration-150",
             dark
-              ? "text-[#A8A7A1] hover:bg-white/10 hover:text-white"
-              : "text-[#7A7974] hover:bg-[#141413]/[0.06] hover:text-[#141413]",
+              ? "text-[#98A2B3] hover:bg-white/10 hover:text-white"
+              : "text-[#667085] hover:bg-[#0B0D11]/[0.06] hover:text-[#0B0D11]",
           )}
         >
           <ArrowUpRight size={12} weight="bold" />
@@ -531,18 +509,18 @@ export function XRayAmount({
         <div className="opal-decode-focus">
           <p
             className={cn(
-              "tabular-nums font-mono font-medium tracking-[-0.025em] text-[#0E6F4E]",
+              "tabular-nums font-mono font-medium tracking-[-0.025em] text-[#0A6B63]",
               large ? "text-[26px] leading-tight" : "text-[13.5px]",
             )}
           >
             {decodedText}
           </p>
-          {subtext && <p className="mt-0.5 font-mono text-[11px] text-[#7A7974]">{subtext}</p>}
+          {subtext && <p className="mt-0.5 font-mono text-[11px] text-[#667085]">{subtext}</p>}
         </div>
       ) : (
         <span
           className={cn(
-            "opal-redacted-pill inline-flex select-none items-center gap-1.5 rounded-[6px] px-2.5 py-1 font-mono text-[11px] font-medium text-[#B42318] shadow-[inset_0_0_0_1px_rgba(180,35,24,0.16)]",
+            "opal-redacted-pill inline-flex select-none items-center gap-1.5 rounded-[7px] px-2.5 py-1 font-mono text-[11px] font-medium text-[#B42318] shadow-[inset_0_0_0_1px_rgba(180,35,24,0.16)]",
             large && "px-3 py-1.5 text-xs",
           )}
         >
@@ -555,7 +533,7 @@ export function XRayAmount({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Accessible Shadcn Dialog (@radix-ui/react-dialog)                          */
+/* Accessible Shadcn Dialog (@radix-ui/react-dialog + Translucent Chrome)     */
 /* -------------------------------------------------------------------------- */
 
 export const Dialog = DialogPrimitive.Root;
@@ -569,10 +547,10 @@ export function DialogContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="opal-dialog-overlay fixed inset-0 z-50 bg-[#141413]/30 backdrop-blur-[3px]" />
+      <DialogPrimitive.Overlay className="opal-dialog-overlay fixed inset-0 z-50 bg-[#0B0D11]/35 backdrop-blur-[4px]" />
       <DialogPrimitive.Content
         className={cn(
-          "opal-dialog-content fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[460px] rounded-[14px] bg-white p-6 shadow-[var(--shadow-dialog)] focus:outline-none",
+          "opal-dialog-content opal-glass-chrome fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[464px] rounded-[16px] p-6 focus:outline-none",
           className,
         )}
         {...props}
@@ -580,7 +558,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label="Close dialog"
-          className="opal-press absolute right-4 top-4 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[7px] text-[#7A7974] hover:bg-[#141413]/[0.06] hover:text-[#141413]"
+          className="opal-press absolute right-4 top-4 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] text-[#667085] hover:bg-[#0B0D11]/[0.06] hover:text-[#0B0D11]"
         >
           <X size={15} weight="bold" />
         </DialogPrimitive.Close>
@@ -595,7 +573,7 @@ export function DialogTitle({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn("font-editorial text-[26px] font-normal text-[#141413]", className)}
+      className={cn("font-display text-[22px] font-medium text-[#0B0D11]", className)}
       {...props}
     />
   );
@@ -607,14 +585,14 @@ export function DialogDescription({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn("mt-1.5 text-[13px] leading-relaxed text-[#52514D]", className)}
+      className={cn("mt-1.5 text-[13px] leading-relaxed text-[#475467]", className)}
       {...props}
     />
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Slide-Over Inspector Sheet (Stripe / Mercury transaction detail drawer)    */
+/* Slide-Over Inspector Sheet (Apple iOS drawer curve + translucent scrim)    */
 /* -------------------------------------------------------------------------- */
 
 export function InspectorSheet({
@@ -635,28 +613,28 @@ export function InspectorSheet({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="opal-dialog-overlay fixed inset-0 z-50 bg-[#141413]/20 backdrop-blur-[2px]" />
+        <DialogPrimitive.Overlay className="opal-dialog-overlay fixed inset-0 z-50 bg-[#0B0D11]/25 backdrop-blur-[3px]" />
         <DialogPrimitive.Content
           onOpenAutoFocus={(e) => e.preventDefault()}
           className="opal-sheet-content fixed inset-y-0 right-0 z-50 flex w-full max-w-[440px] flex-col bg-white shadow-[var(--shadow-sheet)] focus:outline-none"
         >
-          <div className="flex items-start justify-between gap-4 border-b border-[#141413]/[0.07] px-6 py-5">
+          <div className="flex items-start justify-between gap-4 border-b border-[#0B0D11]/[0.07] bg-[#F7F9FB]/85 px-6 py-5 backdrop-blur-md">
             <div className="min-w-0">
-              <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
+              <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#667085]">
                 {eyebrow}
               </p>
-              <DialogPrimitive.Title className="font-editorial mt-1 text-[24px] font-normal text-[#141413]">
+              <DialogPrimitive.Title className="font-display mt-1 text-[22px] font-medium text-[#0B0D11]">
                 {title}
               </DialogPrimitive.Title>
               {subtitle && (
-                <DialogPrimitive.Description className="mt-1 text-xs text-[#7A7974]">
+                <DialogPrimitive.Description className="mt-1 text-xs text-[#667085]">
                   {subtitle}
                 </DialogPrimitive.Description>
               )}
             </div>
             <DialogPrimitive.Close
               aria-label="Close inspector"
-              className="opal-press inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-[#7A7974] hover:bg-[#141413]/[0.06] hover:text-[#141413]"
+              className="opal-press inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[#667085] hover:bg-[#0B0D11]/[0.06] hover:text-[#0B0D11]"
             >
               <X size={15} weight="bold" />
             </DialogPrimitive.Close>
@@ -681,18 +659,18 @@ export function WorkspaceSkeleton() {
           <div className="opal-skeleton h-3 w-40 rounded" />
           <div className="opal-skeleton h-11 w-72 rounded-md" />
         </div>
-        <div className="opal-skeleton h-9 w-36 rounded-[8px]" />
+        <div className="opal-skeleton h-9 w-36 rounded-[9px]" />
       </div>
 
-      <div className="opal-skeleton h-24 w-full rounded-[12px]" />
+      <div className="opal-skeleton h-24 w-full rounded-[13px]" />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-3 lg:col-span-7">
           {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="opal-skeleton h-14 w-full rounded-[10px]" />
+            <div key={i} className="opal-skeleton h-14 w-full rounded-[11px]" />
           ))}
         </div>
-        <div className="opal-skeleton h-80 w-full rounded-[12px] lg:col-span-5" />
+        <div className="opal-skeleton h-80 w-full rounded-[13px] lg:col-span-5" />
       </div>
     </div>
   );

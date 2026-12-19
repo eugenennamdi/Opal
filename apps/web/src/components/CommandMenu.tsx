@@ -167,7 +167,7 @@ export function CommandMenu({
         base.push({
           id: `inv-${inv.id.toString()}`,
           group: "Client invoices",
-          label: `Invoice #${inv.id.toString()} — ${inv.memoLabel}`,
+          label: `Invoice #${inv.id.toString()} · ${inv.memoLabel}`,
           hint: formatUsdc(
             inv.effectivePaidAmount > 0n ? inv.effectivePaidAmount : inv.expectedAmount,
           ),
@@ -234,35 +234,35 @@ export function CommandMenu({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#141413]/25" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0B0D11]/30 backdrop-blur-[3px]" />
         <DialogPrimitive.Content
           aria-label="Command menu"
           onKeyDown={handleKeyDown}
-          className="opal-command-content fixed left-1/2 top-[14vh] z-50 w-[calc(100%-2rem)] max-w-[540px] overflow-hidden rounded-[12px] bg-white shadow-[var(--shadow-dialog)] focus:outline-none"
+          className="opal-command-content opal-glass-chrome fixed left-1/2 top-[14vh] z-50 w-[calc(100%-2rem)] max-w-[540px] overflow-hidden rounded-[14px] focus:outline-none"
         >
           <DialogPrimitive.Title className="sr-only">Opal Quick Search</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">
             Jump to pages, invoices, or toggle Opal Auditor View and Protocol 30 Inspector.
           </DialogPrimitive.Description>
 
-          <div className="flex items-center gap-2.5 border-b border-[#141413]/[0.07] px-4 py-3">
-            <MagnifyingGlass size={16} weight="bold" className="shrink-0 text-[#7A7974]" />
+          <div className="flex items-center gap-2.5 border-b border-[#0B0D11]/[0.07] px-4 py-3">
+            <MagnifyingGlass size={16} weight="bold" className="shrink-0 text-[#667085]" />
             <input
               type="text"
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search invoices, pages, or actions…"
-              className="w-full bg-transparent text-[13.5px] text-[#141413] placeholder:text-[#9A9993] focus:outline-none"
+              className="w-full bg-transparent text-[13.5px] text-[#0B0D11] placeholder:text-[#667085] focus:outline-none"
             />
-            <kbd className="rounded-[5px] bg-[#F3F2EE] px-1.5 py-0.5 font-mono text-[10px] text-[#7A7974]">
+            <kbd className="rounded-[5px] bg-[#F2F4F7] px-1.5 py-0.5 font-mono text-[10px] text-[#667085]">
               ESC
             </kbd>
           </div>
 
           <div className="max-h-[min(520px,62vh)] overflow-y-auto p-1.5 pb-3">
             {filtered.length === 0 ? (
-              <div className="px-4 py-8 text-center text-xs text-[#7A7974]">
+              <div className="px-4 py-8 text-center text-xs text-[#667085]">
                 No matching pages, invoices, or actions.
               </div>
             ) : (
@@ -271,7 +271,7 @@ export function CommandMenu({
                 if (groupItems.length === 0) return null;
                 return (
                   <div key={group} className="mb-1.5 last:mb-0">
-                    <p className="px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-[#9A9993]">
+                    <p className="px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-[#667085]">
                       {group}
                     </p>
                     {groupItems.map((item) => {
@@ -284,24 +284,24 @@ export function CommandMenu({
                           onMouseEnter={() => setActiveIdx(idx)}
                           onClick={() => execute(item)}
                           className={cn(
-                            "flex w-full cursor-pointer items-center justify-between gap-3 rounded-[7px] px-2.5 py-1.5 text-left text-[13px]",
+                            "flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] px-2.5 py-1.5 text-left text-[13px]",
                             isActive
-                              ? "bg-[#F3F2EE] text-[#141413]"
-                              : "text-[#52514D] hover:bg-[#F7F6F2]",
+                              ? "bg-[#F2F4F7] text-[#0B0D11]"
+                              : "text-[#475467] hover:bg-[#F7F9FB]",
                           )}
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
-                            <span className="shrink-0 text-[#7A7974]">{item.icon}</span>
+                            <span className="shrink-0 text-[#667085]">{item.icon}</span>
                             <span className="truncate font-medium">{item.label}</span>
                           </span>
                           <span className="flex shrink-0 items-center gap-2">
                             {item.hint && (
-                              <span className="font-mono text-[11px] text-[#7A7974]">
+                              <span className="font-mono text-[11px] text-[#667085]">
                                 {item.hint}
                               </span>
                             )}
                             {item.shortcut && (
-                              <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#52514D] shadow-[0_0_0_1px_rgba(20,20,19,0.08)]">
+                              <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#475467] shadow-[0_0_0_1px_rgba(11,13,17,0.08)]">
                                 {item.shortcut}
                               </kbd>
                             )}
@@ -315,7 +315,7 @@ export function CommandMenu({
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-4 py-2 font-mono text-[10.5px] text-[#8A8983]">
+          <div className="flex items-center justify-between border-t border-[#0B0D11]/[0.07] bg-[#F7F9FB]/90 px-4 py-2 font-mono text-[10.5px] text-[#667085]">
             <span>↑↓ navigate · ↵ open</span>
             <span>{filtered.length} commands</span>
           </div>

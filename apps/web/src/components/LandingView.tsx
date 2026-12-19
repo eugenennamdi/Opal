@@ -1,13 +1,12 @@
 import React, { useState } from "react";
 import {
   ArrowRight,
-  CheckCircle,
+  Certificate,
   Eye,
   EyeSlash,
   FileText,
   LockSimple,
   ShieldCheck,
-  Users,
 } from "@phosphor-icons/react";
 import { formatUsdc } from "@opal/sdk";
 import type { WorkspaceSnapshot } from "../lib/opal-runtime";
@@ -82,68 +81,69 @@ export function LandingView({
   );
 
   return (
-    <div className="relative min-h-dvh bg-[#F8F8F6] text-[#141413]">
+    <div className="relative min-h-[100dvh] bg-[#F2F4F7] text-[#0B0D11]">
       <div className="opal-grain" aria-hidden="true" />
 
-      {/* Minimal Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#141413]/[0.07] bg-[#F8F8F6]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1100px] items-center justify-between gap-4 px-5 sm:px-8">
+      {/* Functional Floating Translucent Glass Navigation Capsule */}
+      <div className="sticky top-4 z-30 mx-auto max-w-[1120px] px-4 sm:px-8">
+        <header className="opal-glass-pill flex h-[54px] items-center justify-between gap-4 rounded-full px-3 pl-4">
           <div className="flex items-center gap-2.5">
-            <OpalMark />
-            <span className="text-[15px] font-semibold tracking-[-0.025em] text-[#141413]">
+            <OpalMark className="h-[26px] w-[26px]" />
+            <span className="text-[15.5px] font-semibold tracking-[-0.035em] text-[#0B0D11]">
               Opal
             </span>
-            <span className="hidden items-center gap-1.5 text-xs text-[#7A7974] sm:inline-flex">
-              <span aria-hidden="true" className="text-[#D4D3CE]">
+            <span className="hidden items-center gap-2 text-xs text-[#667085] md:inline-flex">
+              <span aria-hidden="true" className="text-[#CBD5E1]">
                 /
               </span>
               Confidential Payroll &amp; Invoicing
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <nav aria-label="Primary navigation" className="flex items-center gap-1.5">
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => onLaunchWorkspace("auditor")}
-              className="hidden sm:inline-flex"
+              className="hidden rounded-full px-3 sm:inline-flex"
             >
-              Opal Auditor View
+              Auditor View
             </Button>
             <Button
               type="button"
               variant="default"
               size="sm"
               onClick={() => onLaunchWorkspace("company")}
+              className="rounded-full px-4"
             >
-              Open Opal Treasury
+              Open Treasury
               <ArrowRight size={13} weight="bold" />
             </Button>
-          </div>
-        </div>
-      </header>
+          </nav>
+        </header>
+      </div>
 
       {/* Main Focused Showcase */}
-      <main className="mx-auto max-w-[1100px] px-5 pb-20 pt-14 sm:px-8 lg:pt-18">
-        {/* Hero Grid: Left Plain-English Thesis · Right Live Interactive Opal X-Ray Card */}
-        <section className="opal-stagger grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
-          {/* Left 5 cols: Crystal-Clear Story */}
+      <main className="mx-auto max-w-[1120px] px-5 pb-20 pt-12 sm:px-8 lg:pt-16">
+        {/* Hero Grid: Left Optical Thesis (max 4 elements) · Right Live Interactive X-Ray Bezel */}
+        <section className="opal-stagger grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[11.5px] font-medium text-[#52514D] shadow-[0_0_0_1px_rgba(20,20,19,0.08)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#0E6F4E]" />
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1 text-[11.5px] font-medium text-[#475467] shadow-[0_0_0_1px_rgba(11,13,17,0.08)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0A6B63]" />
               Live on Stellar Protocol 30 Testnet
             </div>
 
-            <h1 className="font-editorial mt-5 text-[42px] font-normal leading-[1.04] text-[#141413] sm:text-[50px]">
+            <h1 className="font-display mt-5 text-[42px] leading-[1.03] tracking-[-0.042em] text-[#0B0D11] sm:text-[52px]">
               Opaque on-chain.
               <br />
-              Crystal-clear with the right key.
+              <span className="text-[#0A6B63]">Crystal-clear</span>{" "}
+              <span className="text-[#667085]">with the right key.</span>
             </h1>
 
-            <p className="mt-5 max-w-[46ch] text-[15px] leading-[1.6] text-[#52514D]">
-              Opal lets businesses collect invoices on unique Stellar addresses and pay teams
-              privately—with built-in auditor view keys and employee proof-of-income.
+            <p className="mt-5 max-w-[44ch] text-[15px] leading-[1.6] text-[#475467]">
+              Collect client invoices on unique Stellar addresses and pay teams privately, with
+              read-only auditor view keys and employee income proofs.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -152,223 +152,205 @@ export function LandingView({
                 variant="default"
                 size="lg"
                 onClick={() => onLaunchWorkspace("company")}
+                className="group rounded-full px-5"
               >
                 Open Opal Treasury
-                <ArrowRight size={14} weight="bold" />
+                <ArrowRight
+                  size={14}
+                  weight="bold"
+                  className="transition-transform duration-150 group-hover:translate-x-0.5"
+                />
               </Button>
               <Button
                 type="button"
                 variant="secondary"
                 size="lg"
                 onClick={() => onLaunchWorkspace("employee")}
+                className="rounded-full px-5"
               >
                 Try Proof of Income
               </Button>
             </div>
-
-            <p className="mt-4 text-xs text-[#7A7974]">
-              Pre-funded sandbox · Zero setup · Real live Testnet proofs
-            </p>
           </div>
 
-          {/* Right 7 cols: Live Interactive Opal X-Ray Ledger Preview Card */}
+          {/* Right 7 cols: Machined Double-Bezel Live Opal X-Ray Ledger */}
           <div className="lg:col-span-7">
-            <div className="opal-surface overflow-hidden shadow-[0_0_0_1px_rgba(20,20,19,0.08),0_16px_44px_-16px_rgba(20,20,19,0.12)]">
-              {/* Interactive Top Switcher */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/[0.07] bg-[#FBFBF9] px-5 py-3.5">
-                <div>
-                  <p className="text-xs font-semibold text-[#141413]">
-                    Opal X-Ray Ledger · Live Payroll Run
-                  </p>
-                  <p className="text-[11px] text-[#7A7974]">
-                    Real confidential payouts settled on Stellar Testnet
-                  </p>
-                </div>
-
-                <SegmentedControl
-                  ariaLabel="Toggle public ledger vs auditor view"
-                  options={PREVIEW_MODES}
-                  value={auditorUnlocked ? "auditor" : "public"}
-                  onChange={(m) => void handlePreviewToggle(m)}
-                  variant="ink"
-                />
-              </div>
-
-              {/* Status Banner Explaining Exactly What Changed */}
-              <div
-                className={cn(
-                  "flex items-center justify-between gap-3 border-b border-[#141413]/[0.06] px-5 py-2.5 text-xs transition-colors duration-200",
-                  auditorUnlocked ? "bg-[#EAF5F0]/60 text-[#0E6F4E]" : "bg-[#FAF9F6] text-[#52514D]",
-                )}
-              >
-                <span className="inline-flex items-center gap-2 font-medium">
-                  {auditorUnlocked ? (
-                    <>
-                      <ShieldCheck size={14} weight="bold" />
-                      Opal Auditor View Key active — exact amounts decrypted, zero spend access
-                    </>
-                  ) : (
-                    <>
-                      <LockSimple size={14} weight="bold" className="text-[#B42318]" />
-                      Public Stellar ledger — coworkers and competitors cannot see anyone&apos;s salary
-                    </>
-                  )}
-                </span>
-              </div>
-
-              {/* Live Payroll Rows */}
-              <div className="divide-y divide-[#141413]/[0.06]">
-                {loading || previewRows.length === 0 ? (
-                  <div className="space-y-3 p-5">
-                    {[0, 1, 2].map((i) => (
-                      <div key={i} className="opal-skeleton h-12 w-full rounded-[8px]" />
-                    ))}
+            <div className="opal-bezel">
+              <div className="overflow-hidden rounded-[13px] bg-white shadow-[0_0_0_1px_rgba(11,13,17,0.06)]">
+                {/* Interactive Optical Lens Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0B0D11]/[0.07] bg-[#F7F9FB] px-5 py-3.5">
+                  <div>
+                    <p className="text-xs font-semibold tracking-[-0.01em] text-[#0B0D11]">
+                      Opal X-Ray Ledger · Live Payroll Run
+                    </p>
+                    <p className="text-[11px] text-[#667085]">
+                      Real confidential payouts settled on Stellar Testnet
+                    </p>
                   </div>
-                ) : (
-                  previewRows.map((row) => {
-                    const recipientLabel = labelFor(row.to);
-                    const [name, role] = recipientLabel.includes("(")
-                      ? [
-                          recipientLabel.split("(")[0]!.trim(),
-                          recipientLabel.split("(")[1]!.replace(")", "").trim(),
-                        ]
-                      : [recipientLabel, "Team member"];
 
-                    return (
-                      <div
-                        key={row.cursor}
-                        className="flex items-center justify-between gap-3 px-5 py-4"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span className="text-[13.5px] font-medium text-[#141413]">{name}</span>
-                            <span className="text-xs text-[#7A7974]">· {role}</span>
-                          </div>
-                          <p className="mt-1 truncate font-mono text-[11px] text-[#8A8983]">
-                            {auditorUnlocked
-                              ? `Settled on Stellar Ledger #${row.ledger} · Verified match`
-                              : `On-chain record: ${row.publicView.encryptedAmountHex.slice(0, 20)}…`}
-                          </p>
-                        </div>
+                  <SegmentedControl
+                    ariaLabel="Toggle public ledger vs auditor view"
+                    options={PREVIEW_MODES}
+                    value={auditorUnlocked ? "auditor" : "public"}
+                    onChange={(m) => void handlePreviewToggle(m)}
+                    variant="ink"
+                  />
+                </div>
 
-                        <div className="shrink-0">
-                          <XRayAmount
-                            unlocked={auditorUnlocked && Boolean(row.auditorView)}
-                            value={row.auditorView ? formatUsdc(row.auditorView.amount) : undefined}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
+                {/* Functional Refractive Lens Status Bar */}
+                <div
+                  className={cn(
+                    "flex items-center justify-between gap-3 border-b border-[#0B0D11]/[0.06] px-5 py-2.5 text-xs transition-colors duration-200",
+                    auditorUnlocked
+                      ? "opal-glass-lens text-[#0A6B63]"
+                      : "bg-[#F9FAFB] text-[#475467]",
+                  )}
+                >
+                  <span className="inline-flex items-center gap-2 font-medium">
+                    {auditorUnlocked ? (
+                      <>
+                        <ShieldCheck size={14} weight="bold" />
+                        Auditor View Key active. Exact payouts decrypted with zero spend access.
+                      </>
+                    ) : (
+                      <>
+                        <LockSimple size={14} weight="bold" className="text-[#B42318]" />
+                        Public Stellar ledger. Coworkers and competitors cannot read any salary.
+                      </>
+                    )}
+                  </span>
+                </div>
 
-              {/* Interactive Footer Row */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-5 py-3.5">
-                <div className="flex items-center gap-2 text-xs text-[#52514D]">
-                  <span>Total payroll run:</span>
-                  {auditorUnlocked && totalPreviewPayroll > 0n ? (
-                    <span className="tabular-nums font-mono font-semibold text-[#0E6F4E]">
-                      {formatUsdc(totalPreviewPayroll)}
-                    </span>
+                {/* Pure Solid High-Contrast Financial Rows (Zero blur over financial numbers) */}
+                <div className="divide-y divide-[#0B0D11]/[0.06]">
+                  {loading || previewRows.length === 0 ? (
+                    <div className="space-y-3 p-5">
+                      {[0, 1, 2].map((i) => (
+                        <div key={i} className="opal-skeleton h-12 w-full rounded-[9px]" />
+                      ))}
+                    </div>
                   ) : (
-                    <Tag tone="crimson">Hidden on-chain</Tag>
+                    previewRows.map((row) => {
+                      const recipientLabel = labelFor(row.to);
+                      const [name, role] = recipientLabel.includes("(")
+                        ? [
+                            recipientLabel.split("(")[0]!.trim(),
+                            recipientLabel.split("(")[1]!.replace(")", "").trim(),
+                          ]
+                        : [recipientLabel, "Team member"];
+
+                      return (
+                        <div
+                          key={row.cursor}
+                          className="flex items-center justify-between gap-3 px-5 py-4"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <span className="text-[13.5px] font-medium text-[#0B0D11]">
+                                {name}
+                              </span>
+                              <span className="text-xs text-[#667085]">· {role}</span>
+                            </div>
+                            <p className="mt-1 truncate font-mono text-[11px] text-[#667085]">
+                              {auditorUnlocked
+                                ? `Settled on Stellar Ledger #${row.ledger} · Dual-channel verified`
+                                : `On-chain record: ${row.publicView.encryptedAmountHex.slice(0, 20)}…`}
+                            </p>
+                          </div>
+
+                          <div className="shrink-0">
+                            <XRayAmount
+                              unlocked={auditorUnlocked && Boolean(row.auditorView)}
+                              value={row.auditorView ? formatUsdc(row.auditorView.amount) : undefined}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
 
-                {!auditorUnlocked ? (
-                  <button
-                    type="button"
-                    disabled={toggling || loading}
-                    onClick={() => void handlePreviewToggle("auditor")}
-                    className="opal-press inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#141413] underline decoration-[#141413]/30 underline-offset-4 hover:decoration-[#141413]"
-                  >
-                    <Eye size={13} weight="bold" />
-                    Unlock with Opal Auditor View Key
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onLaunchWorkspace("auditor")}
-                    className="opal-press inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#0E6F4E] hover:underline"
-                  >
-                    Open Opal X-Ray Ledger
-                    <ArrowRight size={12} weight="bold" />
-                  </button>
-                )}
+                {/* Interactive Footer Row */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#0B0D11]/[0.07] bg-[#F7F9FB] px-5 py-3.5">
+                  <div className="flex items-center gap-2 text-xs text-[#475467]">
+                    <span>Total payroll run:</span>
+                    {auditorUnlocked && totalPreviewPayroll > 0n ? (
+                      <span className="tabular-nums font-mono font-semibold text-[#0A6B63]">
+                        {formatUsdc(totalPreviewPayroll)}
+                      </span>
+                    ) : (
+                      <Tag tone="crimson">Hidden on-chain</Tag>
+                    )}
+                  </div>
+
+                  {!auditorUnlocked ? (
+                    <button
+                      type="button"
+                      disabled={toggling || loading}
+                      onClick={() => void handlePreviewToggle("auditor")}
+                      className="opal-press inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#0B0D11] underline decoration-[#0B0D11]/25 underline-offset-4 hover:decoration-[#0B0D11]"
+                    >
+                      <Eye size={13} weight="bold" />
+                      Unlock with Auditor View Key
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onLaunchWorkspace("auditor")}
+                      className="opal-press inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#0A6B63] hover:underline"
+                    >
+                      Open full X-Ray Ledger
+                      <ArrowRight size={12} weight="bold" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* How Businesses Use Opal — 3 Calm Plain-English Pillars */}
-        <section className="mt-16 border-t border-[#141413]/[0.08] pt-12">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#7A7974]">
-                How Opal works
-              </p>
-              <h2 className="font-editorial mt-1.5 text-[28px] font-normal text-[#141413] sm:text-[32px]">
-                One simple workflow from client invoice to private payday.
-              </h2>
-            </div>
-          </div>
+        {/* Asymmetric Optical Architecture Bento (Obsidian Monolith Hero Cell + 2 Porcelain Cells) */}
+        <section className="mt-20 border-t border-[#0B0D11]/[0.08] pt-14">
+          <h2 className="font-display max-w-[24ch] text-[30px] leading-[1.08] tracking-[-0.036em] text-[#0B0D11] sm:text-[36px]">
+            One workflow from client invoice to private payday.
+          </h2>
+          <p className="mt-3 max-w-[56ch] text-sm leading-relaxed text-[#475467]">
+            Built natively on Stellar Protocol 30 so accounting stays clean on the way in, salaries
+            stay opaque on the way out, and auditors never hold spend keys.
+          </p>
 
-          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => onLaunchWorkspace("customer")}
-              className="opal-surface opal-surface-interactive group flex cursor-pointer flex-col justify-between p-6 text-left"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#F3F2EE] text-[#141413]">
-                    <FileText size={16} weight="regular" />
-                  </span>
-                  <span className="font-mono text-[11px] text-[#8A8983]">01</span>
-                </div>
-                <h3 className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-[#141413]">
-                  Invoice every client cleanly
-                </h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-[#52514D]">
-                  Every invoice gets its own unique Stellar deposit address routed automatically into
-                  your single Opal Treasury account—no per-invoice deployments or manual
-                  reconciliation.
-                </p>
-              </div>
-              <span className="mt-5 inline-flex w-fit items-center gap-1 whitespace-nowrap text-xs font-medium text-[#141413] group-hover:text-[#0E6F4E]">
-                Preview Client Checkout
-                <ArrowRight
-                  size={12}
-                  weight="bold"
-                  className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
-                />
-              </span>
-            </button>
-
+          <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* Featured Volcanic Obsidian Optical Panel (7 cols) */}
             <button
               type="button"
               onClick={() => onLaunchWorkspace("company")}
-              className="opal-surface opal-surface-interactive group flex cursor-pointer flex-col justify-between p-6 text-left"
+              className="opal-certificate opal-press group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[16px] p-7 text-left text-white lg:col-span-7"
             >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#F3F2EE] text-[#141413]">
-                    <Users size={16} weight="regular" />
-                  </span>
-                  <span className="font-mono text-[11px] text-[#8A8983]">02</span>
-                </div>
-                <h3 className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-[#141413]">
+              {/* Subtle 28° optical glass plane echo */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-8 top-0 h-full w-44 -skew-x-[26deg] bg-gradient-to-b from-[#14B8A6]/18 via-[#14B8A6]/5 to-transparent"
+              />
+              <div className="relative flex items-center justify-between">
+                <OpalMark variant="porcelain" className="h-8 w-8" />
+                <Tag tone="dark" dot>
+                  In-browser UltraHonk
+                </Tag>
+              </div>
+
+              <div className="relative mt-10">
+                <h3 className="font-display text-[24px] font-medium tracking-[-0.03em] text-white sm:text-[26px]">
                   Pay teams with opaque salaries
                 </h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-[#52514D]">
-                  Move a lump-sum payroll budget out of operating funds, then pay employees and
-                  contractors privately. Payments settle in seconds while individual compensation
-                  stays confidential.
+                <p className="mt-2.5 max-w-[46ch] text-[13.5px] leading-relaxed text-[#CBD5E1]">
+                  Pool collected revenue into a lump-sum payroll budget, then disburse team and
+                  contractor pay privately. Proofs generate inside the browser in ~3 seconds with
+                  zero backend database.
                 </p>
               </div>
-              <span className="mt-5 inline-flex w-fit items-center gap-1 whitespace-nowrap text-xs font-medium text-[#141413] group-hover:text-[#0E6F4E]">
-                Open Opal Treasury
+
+              <span className="relative mt-7 inline-flex w-fit items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[#14B8A6]">
+                Launch Payroll Workspace
                 <ArrowRight
                   size={12}
                   weight="bold"
@@ -377,55 +359,82 @@ export function LandingView({
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => onLaunchWorkspace("employee")}
-              className="opal-surface opal-surface-interactive group flex cursor-pointer flex-col justify-between p-6 text-left"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#F3F2EE] text-[#141413]">
-                    <CheckCircle size={16} weight="regular" />
+            {/* Right 5 cols: Stacked Two Distinct Companion Panels */}
+            <div className="grid grid-cols-1 gap-5 lg:col-span-5">
+              <button
+                type="button"
+                onClick={() => onLaunchWorkspace("customer")}
+                className="opal-surface opal-surface-interactive group flex cursor-pointer flex-col justify-between p-6 text-left"
+              >
+                <div>
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#F2F4F7] text-[#0B0D11]">
+                    <FileText size={16} weight="regular" />
                   </span>
-                  <span className="font-mono text-[11px] text-[#8A8983]">03</span>
+                  <h3 className="mt-4 text-[15.5px] font-semibold tracking-[-0.018em] text-[#0B0D11]">
+                    One vault, unlimited deposit addresses
+                  </h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-[#475467]">
+                    Every invoice derives a deterministic CAP-84 address routed directly into your
+                    single treasury contract with zero per-invoice deploys.
+                  </p>
                 </div>
-                <h3 className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-[#141413]">
-                  Crystal-clear for auditors &amp; banks
-                </h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-[#52514D]">
-                  Share a read-only Opal Auditor View Key for penny-accurate books—and let employees
-                  generate a cryptographic Proof of Income for a landlord or lender in one click.
-                </p>
-              </div>
-              <span className="mt-5 inline-flex w-fit items-center gap-1 whitespace-nowrap text-xs font-medium text-[#141413] group-hover:text-[#0E6F4E]">
-                Try Proof of Income
-                <ArrowRight
-                  size={12}
-                  weight="bold"
-                  className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
-                />
-              </span>
-            </button>
+                <span className="mt-5 inline-flex w-fit items-center gap-1 whitespace-nowrap text-xs font-medium text-[#0B0D11] group-hover:text-[#0A6B63]">
+                  Preview Client Checkout
+                  <ArrowRight
+                    size={12}
+                    weight="bold"
+                    className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
+                  />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onLaunchWorkspace("employee")}
+                className="group flex cursor-pointer flex-col justify-between rounded-[13px] bg-[#EDF7F6]/75 p-6 text-left shadow-[inset_0_0_0_1px_rgba(10,107,99,0.16)] transition-shadow duration-200 hover:shadow-[inset_0_0_0_1px_rgba(10,107,99,0.3),0_8px_20px_-8px_rgba(10,107,99,0.14)]"
+              >
+                <div>
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] bg-white text-[#0A6B63] shadow-[0_0_0_1px_rgba(10,107,99,0.14)]">
+                    <Certificate size={16} weight="regular" />
+                  </span>
+                  <h3 className="mt-4 text-[15.5px] font-semibold tracking-[-0.018em] text-[#0B0D11]">
+                    Selective disclosure for banks and auditors
+                  </h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-[#475467]">
+                    Export read-only auditor view keys for accountants, and let employees prove an
+                    exact paycheck to any landlord without revealing coworkers.
+                  </p>
+                </div>
+                <span className="mt-5 inline-flex w-fit items-center gap-1 whitespace-nowrap text-xs font-medium text-[#0A6B63]">
+                  Inspect Proof of Income
+                  <ArrowRight
+                    size={12}
+                    weight="bold"
+                    className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
+                  />
+                </span>
+              </button>
+            </div>
           </div>
         </section>
 
-        {/* Quiet Technical Credibility Strip (For Judges & Engineers) */}
-        <section className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-[12px] bg-[#F1F0EB] px-6 py-4 text-xs text-[#52514D]">
+        {/* Quiet Protocol 30 Architecture Strip + Brand Kit Link */}
+        <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-[13px] bg-white px-6 py-4 text-xs text-[#475467] shadow-[var(--shadow-hairline)]">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-            <span className="font-medium text-[#141413]">Powered by Stellar Protocol 30</span>
-            <span>Muxed deposit addresses (CAP-84)</span>
+            <span className="font-semibold text-[#0B0D11]">Stellar Protocol 30</span>
+            <span>CAP-84 Muxed Addresses</span>
             <span>OpenZeppelin Confidential Tokens</span>
-            <span>In-browser Noir UltraHonk proofs</span>
+            <span>Noir UltraHonk</span>
             <span>Passkey Smart Accounts</span>
           </div>
           <button
             type="button"
             onClick={() => onLaunchWorkspace("company", { inspector: true })}
-            className="opal-press cursor-pointer font-medium text-[#141413] underline decoration-[#141413]/30 underline-offset-4 hover:decoration-[#141413]"
+            className="opal-press cursor-pointer font-medium text-[#0B0D11] underline decoration-[#0B0D11]/25 underline-offset-4 hover:decoration-[#0B0D11]"
           >
-            Open with Protocol 30 Inspector
+            Protocol 30 Inspector
           </button>
-        </section>
+        </footer>
       </main>
     </div>
   );

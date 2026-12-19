@@ -48,41 +48,41 @@ export function CustomerView({
 
   return (
     <div className="opal-stagger space-y-7">
-      {/* Editorial Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/[0.07] pb-6">
+      {/* Sculpted Workspace Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#0B0D11]/[0.07] pb-6">
         <div className="max-w-[58ch]">
-          <p className="text-xs font-medium text-[#7A7974]">
+          <p className="text-xs font-medium text-[#667085]">
             Client View · {snapshot.deployment.sandbox.customer.name}
           </p>
-          <h1 className="font-editorial mt-1.5 text-[32px] font-normal text-[#141413] sm:text-[38px]">
+          <h1 className="font-display mt-1.5 text-[30px] text-[#0B0D11] sm:text-[36px]">
             Pay any invoice from any wallet.
           </h1>
         </div>
 
         <div className="text-left sm:text-right">
-          <p className="text-xs font-medium text-[#7A7974]">Client wallet balance</p>
-          <p className="tabular-nums mt-1 font-mono text-[24px] font-medium leading-none text-[#141413]">
+          <p className="text-xs font-medium text-[#667085]">Client wallet balance</p>
+          <p className="tabular-nums mt-1 font-mono text-[24px] font-medium leading-none text-[#0B0D11]">
             {formatUsdc(snapshot.customerPublicBalance)}
           </p>
         </div>
       </div>
 
-      {/* Open Payable Invoices (Stripe Invoice style — Primary Focus!) */}
+      {/* Open Payable Invoices */}
       <section className="opal-surface overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413]/[0.07] px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0B0D11]/[0.07] px-6 py-4">
           <div className="flex items-baseline gap-2">
-            <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
+            <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#0B0D11]">
               Open invoices from Meridian Labs
             </h2>
-            <span className="font-mono text-xs text-[#7A7974]">{openInvoices.length}</span>
+            <span className="font-mono text-xs text-[#667085]">{openInvoices.length}</span>
           </div>
-          <span className="text-xs text-[#7A7974]">
+          <span className="text-xs text-[#667085]">
             Pay directly from a wallet or use hosted checkout
           </span>
         </div>
 
         {openInvoices.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 px-6 py-9 text-center text-xs text-[#7A7974]">
+          <div className="flex flex-col items-center justify-center gap-3 px-6 py-9 text-center text-xs text-[#667085]">
             <p className="max-w-[52ch]">
               All issued invoices are paid. Issue a fresh client invoice in Opal Treasury, or send a
               direct deposit to any invoice number below.
@@ -93,7 +93,7 @@ export function CustomerView({
             </Button>
           </div>
         ) : (
-          <div className="divide-y divide-[#141413]/[0.06]">
+          <div className="divide-y divide-[#0B0D11]/[0.06]">
             {openInvoices.map((inv) => {
               const remaining = inv.expectedAmount - inv.effectivePaidAmount;
               const remainingStr = (Number(remaining) / 1e7).toFixed(2);
@@ -105,17 +105,17 @@ export function CustomerView({
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-medium text-[#141413]">
+                      <span className="font-mono text-xs font-medium text-[#0B0D11]">
                         #{inv.id.toString()}
                       </span>
-                      <span className="text-[13.5px] font-medium text-[#141413]">
+                      <span className="text-[13.5px] font-medium text-[#0B0D11]">
                         {inv.memoLabel}
                       </span>
                       <Tag tone="amber" dot>
                         Due {formatUsdc(remaining)}
                       </Tag>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#7A7974]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#667085]">
                       <span>Unique deposit address</span>
                       <CopyChip
                         value={inv.muxedAddress}
@@ -124,7 +124,7 @@ export function CustomerView({
                       {dueLabel && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono text-[#9A5B13]">{dueLabel}</span>
+                          <span className="font-mono text-[#B45309]">{dueLabel}</span>
                         </>
                       )}
                     </div>
@@ -160,17 +160,17 @@ export function CustomerView({
         )}
       </section>
 
-      {/* Direct Deposit Address Generator (One business account, unique address per invoice) */}
+      {/* Direct Deposit Address Generator */}
       <section className="opal-surface overflow-hidden">
-        <div className="border-b border-[#141413]/[0.07] px-6 py-4">
+        <div className="border-b border-[#0B0D11]/[0.07] px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
+              <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#0B0D11]">
                 {inspectorMode
                   ? "Protocol 30 CAP-84 muxed contract address derivation"
                   : "Instant unique deposit address per invoice"}
               </h2>
-              <p className="mt-0.5 max-w-[65ch] text-xs text-[#7A7974]">
+              <p className="mt-0.5 max-w-[65ch] text-xs text-[#667085]">
                 {inspectorMode
                   ? "Combines Meridian Labs' single OpalTreasuryVault (C…) with any 64-bit invoice ID into a native CAP-84 W… deposit address."
                   : "Type any invoice number to see its unique payment address. Funds route automatically into Opal Treasury with instant reconciliation."}
@@ -181,9 +181,9 @@ export function CustomerView({
         </div>
 
         {/* Clean Visual Address Derivation */}
-        <div className="grid grid-cols-1 divide-y divide-[#141413]/[0.07] md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="grid grid-cols-1 divide-y divide-[#0B0D11]/[0.07] md:grid-cols-3 md:divide-x md:divide-y-0">
           <div className="p-5">
-            <p className="text-[11px] font-medium text-[#7A7974]">
+            <p className="text-[11px] font-medium text-[#667085]">
               {inspectorMode ? "Base vault contract (C…)" : "Business account"}
             </p>
             <div className="mt-2">
@@ -192,14 +192,14 @@ export function CustomerView({
           </div>
 
           <div className="p-5">
-            <p className="text-[11px] font-medium text-[#7A7974]">+ Invoice number</p>
-            <p className="tabular-nums mt-2 font-mono text-[15px] font-medium text-[#141413]">
+            <p className="text-[11px] font-medium text-[#667085]">+ Invoice number</p>
+            <p className="tabular-nums mt-2 font-mono text-[15px] font-medium text-[#0B0D11]">
               #{validAdHocId.toString()}
             </p>
           </div>
 
-          <div className="bg-[#FAF9F6] p-5">
-            <p className="text-[11px] font-medium text-[#0E6F4E]">
+          <div className="bg-[#EDF7F6]/65 p-5">
+            <p className="text-[11px] font-medium text-[#0A6B63]">
               {inspectorMode ? "= Derived CAP-84 W-address" : "= Unique deposit address"}
             </p>
             <div className="mt-2">
@@ -239,7 +239,7 @@ export function CustomerView({
               rail: "raw_sac",
             });
           }}
-          className="space-y-3 border-t border-[#141413]/[0.07] bg-[#FBFBF9] px-6 py-4"
+          className="space-y-3 border-t border-[#0B0D11]/[0.07] bg-[#F7F9FB] px-6 py-4"
         >
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-36">
@@ -276,7 +276,7 @@ export function CustomerView({
             </Button>
           </div>
           {adHocError && (
-            <p className="rounded-[7px] bg-[#FEF3F2] px-3 py-2 text-xs text-[#B42318]">
+            <p className="rounded-[8px] bg-[#FEF3F2] px-3 py-2 text-xs text-[#B42318]">
               {adHocError}
             </p>
           )}
@@ -285,26 +285,26 @@ export function CustomerView({
 
       {/* Paid Receipts */}
       <section className="opal-surface overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#141413]/[0.07] px-6 py-4">
-          <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#141413]">
+        <div className="flex items-center justify-between border-b border-[#0B0D11]/[0.07] px-6 py-4">
+          <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#0B0D11]">
             Paid invoice receipts
           </h2>
-          <span className="font-mono text-xs text-[#7A7974]">{settledInvoices.length}</span>
+          <span className="font-mono text-xs text-[#667085]">{settledInvoices.length}</span>
         </div>
 
-        <div className="divide-y divide-[#141413]/[0.06]">
+        <div className="divide-y divide-[#0B0D11]/[0.06]">
           {settledInvoices.map((inv) => (
             <div
               key={inv.id.toString()}
-              className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-xs transition-colors duration-150 hover:bg-[#FAF9F6]"
+              className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-xs transition-colors duration-150 hover:bg-[#F7F9FB]"
             >
               <div className="flex flex-wrap items-center gap-2.5">
-                <CheckCircle size={15} weight="fill" className="text-[#0E6F4E]" />
-                <span className="font-mono font-medium text-[#141413]">#{inv.id.toString()}</span>
-                <span className="text-[#2F2F2C]">{inv.memoLabel}</span>
+                <CheckCircle size={15} weight="fill" className="text-[#0A6B63]" />
+                <span className="font-mono font-medium text-[#0B0D11]">#{inv.id.toString()}</span>
+                <span className="text-[#344054]">{inv.memoLabel}</span>
               </div>
               <div className="flex items-center gap-3">
-                <span className="tabular-nums font-mono text-[13px] font-medium text-[#141413]">
+                <span className="tabular-nums font-mono text-[13px] font-medium text-[#0B0D11]">
                   {formatUsdc(inv.effectivePaidAmount)}
                 </span>
                 {inv.txHashes[0] && <CopyChip value={inv.txHashes[0]} explorerKind="tx" />}

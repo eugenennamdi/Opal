@@ -101,10 +101,10 @@ export interface ProofOfIncomeArtifact {
 }
 
 const SEED_MEMOS: Record<string, string> = {
-  "1001": "Q4 API Platform Retainer — Northstar Corp",
-  "1002": "Enterprise Settlement Integration — Northstar Corp",
-  "1003": "Dedicated Node SLA (Dec 2026) — Northstar Corp",
-  "1004": "Q1 Security & Compliance Retainer — Northstar Corp",
+  "1001": "Q4 API Platform Retainer · Northstar Corp",
+  "1002": "Enterprise Settlement Integration · Northstar Corp",
+  "1003": "Dedicated Node SLA (Dec 2026) · Northstar Corp",
+  "1004": "Q1 Security & Compliance Retainer · Northstar Corp",
 };
 
 const MEMO_STORAGE_KEY = "opal:invoice-memos:v1";
