@@ -125,18 +125,22 @@ export class OpalTransport {
   readonly server: rpc.Server;
   readonly networkPassphrase: string;
   readonly relayer?: RelayerConfig;
+  readonly feePayerSecret?: string;
   private channelsClient?: ChannelsClient;
 
   constructor(params: {
     rpcUrl: string;
     networkPassphrase: string;
     relayer?: RelayerConfig;
+    /** Optional funded Testnet fee payer used to submit smart-account `{ func, auth }` calls directly via RPC when no Relayer is configured. */
+    feePayerSecret?: string;
   }) {
     this.server = new rpc.Server(params.rpcUrl, {
       allowHttp: params.rpcUrl.startsWith("http://"),
     });
     this.networkPassphrase = params.networkPassphrase;
     this.relayer = params.relayer;
+    this.feePayerSecret = params.feePayerSecret;
     if (params.relayer?.baseUrl && params.relayer?.apiKey) {
       this.channelsClient = new ChannelsClient({
         baseUrl: params.relayer.baseUrl,
@@ -161,9 +165,12 @@ export class OpalTransport {
     signer: OpalSigner;
     /** Optional simulation source account (required if signer is a C-address smart account). */
     simulationSource?: string;
+    /** Optional per-call fee payer secret override for smart accounts in local RPC mode. */
+    feePayerSecret?: string;
     preferRelayer?: boolean;
   }): Promise<TxExecutionMetrics> {
     const { contractId, method, args, signer } = params;
+    const effectiveFeePayer = params.feePayerSecret ?? this.feePayerSecret;
     const useRelayer =
       (params.preferRelayer ?? true) &&
       this.hasRelayer &&
@@ -179,17 +186,26 @@ export class OpalTransport {
           params.simulationSource,
         );
       } catch (err) {
-        if (signer.isSmartAccount) {
-          // Smart accounts cannot submit directly without a funded fee payer
+        if (signer.isSmartAccount && !effectiveFeePayer) {
+          // Smart accounts cannot submit directly without a relayer or fee payer
           throw err;
         }
-        // Fallback cleanly to direct RPC when relayer fails for an Ed25519 signer
+        // Fallback cleanly to direct RPC when relayer fails
       }
     }
 
     if (signer.isSmartAccount) {
+      if (effectiveFeePayer && typeof signer.signAuthEntry === "function") {
+        return this.invokeSmartAccountDirectRpc(
+          contractId,
+          method,
+          args,
+          signer,
+          effectiveFeePayer,
+        );
+      }
       throw new Error(
-        `Smart account ${signer.publicKey} requires a configured OpenZeppelin Relayer (OPAL_RELAYER_API_KEY or proxyUrl)`,
+        `Smart account ${signer.publicKey} requires a configured OpenZeppelin Relayer or feePayerSecret`,
       );
     }
     return this.invokeDirectRpc(contractId, method, args, signer);
@@ -282,6 +298,103 @@ export class OpalTransport {
         returnValue: res.returnValue,
       };
     });
+  }
+
+  /**
+   * Executes a Soroban contract call authorized by a Smart Account (`C...`)
+   * using a local Testnet fee payer via direct RPC (zero-key local mode).
+   * Always re-simulates after WebAuthn signing so `__check_auth` CPU and
+   * storage footprint are accurately assembled.
+   */
+  private async invokeSmartAccountDirectRpc(
+    contractId: string,
+    method: string,
+    args: xdr.ScVal[],
+    signer: OpalSigner,
+    feePayerSecret: string,
+  ): Promise<TxExecutionMetrics> {
+    const op = new Contract(contractId).call(method, ...args);
+    const hostFunc =
+      op.body.type === "invokeHostFunction"
+        ? op.body.invokeHostFunctionOp.hostFunction
+        : null;
+    if (!hostFunc) {
+      throw new Error(`Expected invokeHostFunction op for ${method}`);
+    }
+
+    const feePayerKp = Keypair.fromSecret(feePayerSecret);
+    const source = await withRpcRetry(`acct:${method}`, () =>
+      this.server.getAccount(feePayerKp.publicKey()),
+    );
+    const simTx = new TransactionBuilder(source, {
+      fee: BASE_FEE,
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(op)
+      .setTimeout(180)
+      .build();
+
+    const sim = await withRpcRetry(`sim:${method}`, () =>
+      this.server.simulateTransaction(simTx),
+    );
+    if (rpc.Api.isSimulationError(sim)) {
+      throw new Error(`simulate ${method} failed: ${sim.error}`);
+    }
+
+    const expirationLedger = sim.latestLedger + 120;
+    const rawAuths = sim.result?.auth ?? [];
+    const signedAuths: xdr.SorobanAuthorizationEntry[] = [];
+    for (const entry of rawAuths) {
+      const credType = entry.credentials.type;
+      if (
+        credType === "sorobanCredentialsAddress" ||
+        credType === "sorobanCredentialsAddressV2"
+      ) {
+        signedAuths.push(
+          await signer.signAuthEntry!(entry, expirationLedger, this.networkPassphrase),
+        );
+      } else {
+        signedAuths.push(entry);
+      }
+    }
+
+    // Re-fetch sequence & re-simulate with full WebAuthn P-256 auth payloads
+    const freshSource = await withRpcRetry(`acct2:${method}`, () =>
+      this.server.getAccount(feePayerKp.publicKey()),
+    );
+    const signedTx = new TransactionBuilder(freshSource, {
+      fee: BASE_FEE,
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(Operation.invokeHostFunction({ func: hostFunc, auth: signedAuths }))
+      .setTimeout(180)
+      .build();
+
+    const simSigned = await withRpcRetry(`resim:${method}`, () =>
+      this.server.simulateTransaction(signedTx),
+    );
+    if (rpc.Api.isSimulationError(simSigned)) {
+      throw new Error(`re-simulate ${method} failed: ${simSigned.error}`);
+    }
+
+    const sd = simSigned.transactionData.build();
+    const assembled = rpc.assembleTransaction(signedTx, simSigned).build();
+    assembled.sign(feePayerKp);
+
+    const sent = await this.server.sendTransaction(assembled);
+    if (sent.status === "ERROR") {
+      throw new Error(`send ${method} rejected: ${JSON.stringify(sent.errorResult)}`);
+    }
+    const res = await this.pollUntilConfirmed(sent.hash, method);
+    return {
+      hash: sent.hash,
+      ledger: res.ledger,
+      mode: "rpc",
+      cpuInsns: sd.resources.instructions,
+      writeBytes: sd.resources.writeBytes,
+      resourceFee: simSigned.minResourceFee,
+      returnValue: res.returnValue,
+    };
   }
 
   private async invokeViaRelayer(

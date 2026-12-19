@@ -13,7 +13,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { encodeInvoiceAddress } from "./muxed.js";
-import { cursorLedger } from "./confidential-core/chain/events.js";
+import { cursorLedger, resolveSafeStartLedger } from "./confidential-core/chain/events.js";
 import type { TxExecutionMetrics, OpalSigner, OpalTransport } from "./transport.js";
 
 const NULL_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
@@ -127,6 +127,27 @@ export class OpalVaultClient {
       throw new Error(`simulate ${method} returned no result`);
     }
     return sim.result.retval;
+  }
+
+  async getConfig(): Promise<{
+    admin: string;
+    treasury: string;
+    underlying: string;
+    confidentialToken: string;
+  }> {
+    const rv = await this.simulateRead(this.vaultId, "get_config", []);
+    const raw = scValToNative(rv) as {
+      admin: string;
+      treasury: string;
+      underlying: string;
+      confidential_token: string;
+    };
+    return {
+      admin: String(raw.admin),
+      treasury: String(raw.treasury),
+      underlying: String(raw.underlying),
+      confidentialToken: String(raw.confidential_token),
+    };
   }
 
   async getStats(): Promise<VaultStats> {
@@ -282,6 +303,24 @@ export class OpalVaultClient {
     });
   }
 
+  /** Transfers the underlying public SAC token (`oUSDC`) to any `G...`, `C...`, or `W...` address. */
+  async transferUnderlying(params: {
+    to: string;
+    amount: bigint;
+    signer: OpalSigner;
+  }): Promise<TxExecutionMetrics> {
+    return this.transport.invokeContract({
+      contractId: this.underlyingSac,
+      method: "transfer",
+      args: [
+        new Address(params.signer.publicKey).toScVal(),
+        Address.fromString(params.to).toScVal(),
+        nativeToScVal(params.amount, { type: "i128" }),
+      ],
+      signer: params.signer,
+    });
+  }
+
   /**
    * Prooflessly shields a pooled payroll budget from the vault's live SAC balance
    * (covering both raw `W...` transfers and hosted `pay_invoice` payments) directly
@@ -339,6 +378,10 @@ export class OpalVaultClient {
     const shielded: VaultShieldEvent[] = [];
 
     const limit = 200;
+    const { effectiveStartLedger } = await resolveSafeStartLedger(
+      this.transport.server,
+      startLedger,
+    );
     let cursor: string | undefined;
 
     // Soroban RPC scans ~10k ledgers per request; keep paging until cursor catches up to latestLedger.
@@ -350,7 +393,7 @@ export class OpalVaultClient {
             limit,
           }
         : {
-            startLedger,
+            startLedger: effectiveStartLedger,
             filters: [{ type: "contract", contractIds: [this.vaultId] }],
             limit,
           };

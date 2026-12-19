@@ -22,6 +22,9 @@ const INSTANCE_TTL_THRESHOLD: u32 = 17_280; // ~1 day of ledgers
 const INSTANCE_TTL_BUMP: u32 = 518_400; // ~30 days of ledgers
 const PERSISTENT_TTL_THRESHOLD: u32 = 17_280;
 const PERSISTENT_TTL_BUMP: u32 = 518_400;
+/// Upper bound on invoice IDs recorded inside a single persistent `ShieldBatch`
+/// so ledger entry sizes remain bounded on Soroban.
+pub const MAX_BATCH_INVOICE_IDS: u32 = 64;
 
 #[contractclient(name = "ConfidentialTokenClient")]
 pub trait ConfidentialTokenInterface {
@@ -48,6 +51,7 @@ pub enum VaultError {
     InsufficientVaultBalance = 14,
     CannotCancelPaidInvoice = 15,
     Overflow = 16,
+    TooManyInvoiceIds = 17,
 }
 
 #[contracttype]
@@ -183,7 +187,9 @@ impl OpalTreasuryVault {
         env.storage()
             .instance()
             .set(&DataKey::TotalCollectedHosted, &0_i128);
-        env.storage().instance().set(&DataKey::TotalShielded, &0_i128);
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalShielded, &0_i128);
         env.storage()
             .instance()
             .set(&DataKey::TotalPublicWithdrawn, &0_i128);
@@ -331,7 +337,9 @@ impl OpalTreasuryVault {
             .instance()
             .get(&DataKey::TotalCollectedHosted)
             .unwrap_or(0);
-        let next_hosted = prev_hosted.checked_add(amount).ok_or(VaultError::Overflow)?;
+        let next_hosted = prev_hosted
+            .checked_add(amount)
+            .ok_or(VaultError::Overflow)?;
         env.storage()
             .instance()
             .set(&DataKey::TotalCollectedHosted, &next_hosted);
@@ -364,6 +372,9 @@ impl OpalTreasuryVault {
 
         if amount <= 0 {
             return Err(VaultError::InvalidAmount);
+        }
+        if invoice_ids.len() > MAX_BATCH_INVOICE_IDS {
+            return Err(VaultError::TooManyInvoiceIds);
         }
 
         let self_addr = env.current_contract_address();
@@ -408,7 +419,9 @@ impl OpalTreasuryVault {
             .checked_add(amount)
             .ok_or(VaultError::Overflow)?;
 
-        env.storage().instance().set(&DataKey::BatchCount, &batch_id);
+        env.storage()
+            .instance()
+            .set(&DataKey::BatchCount, &batch_id);
         env.storage()
             .instance()
             .set(&DataKey::TotalShielded, &next_shielded);

@@ -26,6 +26,7 @@ import {
   parseUsdc,
   pointToBytes,
   randomScalar,
+  resolveSafeStartLedger,
   scalarMul,
   toHex32,
 } from "../dist/index.js";
@@ -174,12 +175,49 @@ describe("Grumpkin dual-channel auditor decryption & Opal X-Ray report", () => {
       },
     };
 
-    const unlocked = applyAuditorKeyToReport(baseReport, auditorSk);
+    const unlocked = applyAuditorKeyToReport(
+      {
+        ...baseReport,
+        treasuryAddress: from,
+        treasuryDeposits: [{ ledger: ev.ledger - 5, amount: startBalance, txHash: "b".repeat(64) }],
+      },
+      auditorSk,
+    );
     assert.equal(baseReport.totals.auditorUnlocked, false);
     assert.equal(unlocked.totals.auditorUnlocked, true);
     assert.equal(unlocked.totals.allChannelsVerified, true);
     assert.equal(unlocked.totals.totalDecryptedPayrollOut, payout);
     assert.equal(unlocked.payrollEntries[0]?.auditorView?.amount, payout);
+    assert.equal(unlocked.conservation?.publicVaultBalanced, true);
+    assert.equal(unlocked.conservation?.publicVaultVariance, 0n);
+    assert.equal(unlocked.conservation?.payrollPoolBalanced, true);
+    assert.equal(unlocked.conservation?.payrollPoolVariance, 0n);
+    assert.equal(unlocked.conservation?.auditorUnspentPayrollPool, startBalance - payout);
+
+    // Additional shield arriving AFTER last transfer must add cleanly to unspent pool with 0 variance
+    const extraShield = parseUsdc(1_000);
+    const withPostShield = applyAuditorKeyToReport(
+      {
+        ...baseReport,
+        treasuryAddress: from,
+        treasuryDeposits: [
+          { ledger: ev.ledger - 5, amount: startBalance, txHash: "b".repeat(64) },
+          { ledger: ev.ledger + 10, amount: extraShield, txHash: "c".repeat(64) },
+        ],
+        vaultStats: {
+          ...baseReport.vaultStats,
+          liveBalance: parseUsdc(2_000),
+          totalShielded: startBalance + extraShield,
+        },
+      },
+      auditorSk,
+    );
+    assert.equal(withPostShield.conservation?.publicVaultBalanced, true);
+    assert.equal(withPostShield.conservation?.payrollPoolBalanced, true);
+    assert.equal(
+      withPostShield.conservation?.auditorUnspentPayrollPool,
+      startBalance - payout + extraShield,
+    );
 
     const relocked = applyAuditorKeyToReport(unlocked, undefined);
     assert.equal(relocked.totals.auditorUnlocked, false);
@@ -193,5 +231,35 @@ describe("Grumpkin dual-channel auditor decryption & Opal X-Ray report", () => {
     const unlockedCsv = exportAuditCsv(unlocked, { [from]: "Opal Treasury", [to]: "Alice Chen" });
     assert.ok(unlockedCsv.includes('"$5,500.00"'));
     assert.ok(unlockedCsv.includes('"DUAL_CHANNEL_VERIFIED"'));
+  });
+});
+
+describe("Soroban RPC 7-day retention floor clamping", () => {
+  it("clamps aged-out startLedger to oldestLedger + 1 without throwing", async () => {
+    const mockServer = {
+      async getHealth() {
+        return { oldestLedger: 6_250_000, latestLedger: 6_370_000, status: "healthy" };
+      },
+    };
+    const aged = await resolveSafeStartLedger(mockServer, 6_100_000);
+    assert.equal(aged.clamped, true);
+    assert.equal(aged.effectiveStartLedger, 6_250_001);
+    assert.equal(aged.oldestLedger, 6_250_000);
+
+    const fresh = await resolveSafeStartLedger(mockServer, 6_300_000);
+    assert.equal(fresh.clamped, false);
+    assert.equal(fresh.effectiveStartLedger, 6_300_000);
+  });
+
+  it("degrades safely to requested startLedger if getHealth fails", async () => {
+    const failingServer = {
+      async getHealth() {
+        throw new Error("health unavailable");
+      },
+    };
+    const res = await resolveSafeStartLedger(failingServer, 6_300_000);
+    assert.equal(res.clamped, false);
+    assert.equal(res.effectiveStartLedger, 6_300_000);
+    assert.equal(res.oldestLedger, 0);
   });
 });

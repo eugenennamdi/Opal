@@ -137,6 +137,17 @@ const auditedReport = await buildReconciliationReport({
 });
 assert.equal(auditedReport.totals.auditorUnlocked, true);
 assert.equal(auditedReport.totals.allChannelsVerified, true);
+assert.ok(auditedReport.conservation, "expected accounting conservation proof");
+assert.equal(
+  auditedReport.conservation.publicVaultBalanced,
+  true,
+  `expected $0.00 public vault variance, got ${auditedReport.conservation.publicVaultVariance}`,
+);
+assert.equal(
+  auditedReport.conservation.payrollPoolBalanced,
+  true,
+  `expected $0.00 confidential payroll variance, got ${auditedReport.conservation.payrollPoolVariance}`,
+);
 assert.ok(
   auditedReport.totals.totalInboundMuxed >= parseUsdc(15_000),
   "expected >= $15,000 in CAP-84 W-address invoices",
@@ -153,6 +164,9 @@ console.log(
 );
 console.log(
   `  ✓ Auditor-decrypted payouts:     ${formatUsdc(auditedReport.totals.totalDecryptedPayrollOut)} (dual-channel verified: ${auditedReport.totals.allChannelsVerified})`,
+);
+console.log(
+  `  ✓ Accounting conservation:       public variance ${formatUsdc(auditedReport.conservation.publicVaultVariance)} | confidential payroll variance ${formatUsdc(auditedReport.conservation.payrollPoolVariance)}`,
 );
 
 banner("4/4 Live On-Chain E2E Round-Trip (W-Invoice -> Shield -> UltraHonk -> Auditor -> ZK Proof-of-Income)");

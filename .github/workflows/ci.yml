@@ -20,10 +20,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32v1-none
+          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: contracts/opal-treasury-vault -> target
+
+      - name: Check Rust formatting & Clippy lints
+        run: |
+          cargo fmt --manifest-path contracts/opal-treasury-vault/Cargo.toml --check
+          cargo clippy --manifest-path contracts/opal-treasury-vault/Cargo.toml --all-targets -- -D warnings
 
       - name: Install Stellar CLI v30.0.1
         run: |

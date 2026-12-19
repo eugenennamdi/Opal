@@ -13,7 +13,9 @@ import { auditTransfer, auditWithdraw } from "./confidential-core/auditor/decryp
 import { ChainClient } from "./confidential-core/chain/client.js";
 import {
   fetchEvents,
+  resolveSafeStartLedger,
   type ConfidentialEvent,
+  type SafeStartLedgerResult,
   type TransferEvent,
   type WithdrawEvent,
 } from "./confidential-core/chain/events.js";
@@ -55,8 +57,31 @@ export interface XRayPayrollEntry {
   rawEvent: TransferEvent | WithdrawEvent;
 }
 
+export interface AccountingConservation {
+  /** On-chain confidential treasury address configured on `OpalTreasuryVault`. */
+  treasuryAddress: string;
+  /** `totalInboundMuxed - (liveBalance + totalShielded + totalPublicWithdrawn)` (0n = exact). */
+  publicVaultVariance: bigint;
+  publicVaultBalanced: boolean;
+  /** Sum of decrypted payroll transfers sent by `treasuryAddress`. */
+  companyPayrollDisbursed: bigint;
+  /** Sum of withdrawals executed directly by `treasuryAddress` (usually 0n). */
+  companyWithdrawals: bigint;
+  /** Unspent shielded payroll balance reconstructed strictly from Auditor-decrypted checkpoint + subsequent deposits. */
+  auditorUnspentPayrollPool: bigint;
+  /** `totalShielded - (companyPayrollDisbursed + companyWithdrawals + auditorUnspentPayrollPool)` (0n = exact). */
+  payrollPoolVariance: bigint;
+  payrollPoolBalanced: boolean;
+}
+
 export interface ReconciliationReport {
   generatedAtIso: string;
+  /** Soroban RPC ~7-day event retention window metadata (never throws on aged startLedger). */
+  eventWindow?: SafeStartLedgerResult;
+  /** On-chain confidential treasury account configured on OpalTreasuryVault. */
+  treasuryAddress?: string;
+  /** Public `deposit` events targeting `treasuryAddress` (used for independent Auditor conservation checks). */
+  treasuryDeposits?: Array<{ ledger: number; amount: bigint; txHash: string }>;
   vaultStats: VaultStats;
   inboundMuxedDeposits: MuxedDepositEvent[];
   shieldBatches: VaultShieldEvent[];
@@ -67,6 +92,7 @@ export interface ReconciliationReport {
     shielded: VaultShieldEvent[];
   };
   payrollEntries: XRayPayrollEntry[];
+  conservation?: AccountingConservation;
   totals: {
     totalInboundMuxed: bigint;
     totalShielded: bigint;
@@ -144,9 +170,74 @@ export function applyAuditorKeyToReport(
     };
   });
 
+  const treasuryAddress =
+    report.treasuryAddress ??
+    report.shieldBatches[0]?.treasury ??
+    payrollEntries.find((e) => e.type === "transfer")?.from ??
+    "";
+
+  const publicAccounted =
+    report.vaultStats.liveBalance +
+    report.vaultStats.totalShielded +
+    report.vaultStats.totalPublicWithdrawn;
+  const publicVaultVariance = report.totals.totalInboundMuxed - publicAccounted;
+
+  let companyPayrollDisbursed = 0n;
+  let companyWithdrawals = 0n;
+  let lastTreasuryCheckpointLedger = -1;
+  let lastTreasuryCheckpointBalance = 0n;
+  let sawTreasuryCheckpoint = false;
+
+  if (auditorSk !== undefined && treasuryAddress) {
+    for (const entry of payrollEntries) {
+      if (entry.from !== treasuryAddress || !entry.auditorView) continue;
+      if (entry.type === "transfer") {
+        companyPayrollDisbursed += entry.auditorView.amount;
+      } else {
+        companyWithdrawals += entry.auditorView.amount;
+      }
+      if (entry.ledger >= lastTreasuryCheckpointLedger) {
+        lastTreasuryCheckpointLedger = entry.ledger;
+        lastTreasuryCheckpointBalance = entry.auditorView.senderPostBalance;
+        sawTreasuryCheckpoint = true;
+      }
+    }
+  }
+
+  // Any public shield deposits arriving AFTER the last treasury transfer/withdraw sit in
+  // the unmerged receiving/spendable pool on top of the last decrypted post-balance.
+  const depositsAfterCheckpoint = (report.treasuryDeposits ?? [])
+    .filter((d) => !sawTreasuryCheckpoint || d.ledger > lastTreasuryCheckpointLedger)
+    .reduce((acc, d) => acc + d.amount, 0n);
+
+  const auditorUnspentPayrollPool =
+    auditorSk !== undefined
+      ? sawTreasuryCheckpoint
+        ? lastTreasuryCheckpointBalance + depositsAfterCheckpoint
+        : report.vaultStats.totalShielded
+      : 0n;
+
+  const payrollPoolVariance =
+    auditorSk !== undefined
+      ? report.vaultStats.totalShielded -
+        (companyPayrollDisbursed + companyWithdrawals + auditorUnspentPayrollPool)
+      : 0n;
+
+  const conservation: AccountingConservation = {
+    treasuryAddress,
+    publicVaultVariance,
+    publicVaultBalanced: publicVaultVariance === 0n,
+    companyPayrollDisbursed,
+    companyWithdrawals,
+    auditorUnspentPayrollPool,
+    payrollPoolVariance,
+    payrollPoolBalanced: auditorSk !== undefined && payrollPoolVariance === 0n && allChannelsVerified,
+  };
+
   return {
     ...report,
     payrollEntries,
+    conservation,
     totals: {
       ...report.totals,
       totalDecryptedPayrollOut,
@@ -166,21 +257,28 @@ export async function buildReconciliationReport(params: {
 }): Promise<ReconciliationReport> {
   const { vaultClient, chainClient, startLedger, auditorSk } = params;
 
-  const [vaultStats, inboundMuxedDeposits, vaultEvents, confRes] = await Promise.all([
+  const eventWindow = await resolveSafeStartLedger(vaultClient.transport.server, startLedger);
+  const effectiveStart = eventWindow.effectiveStartLedger;
+
+  const [vaultConfig, vaultStats, inboundMuxedDeposits, vaultEvents, confRes] = await Promise.all([
+    vaultClient.getConfig(),
     vaultClient.getStats(),
     fetchMuxedDeposits(vaultClient.transport.server, {
       underlyingSac: vaultClient.underlyingSac,
       vaultContractId: vaultClient.vaultId,
-      startLedger,
+      startLedger: effectiveStart,
     }),
-    vaultClient.fetchVaultEvents(startLedger),
-    fetchEvents(chainClient, { startLedger }),
+    vaultClient.fetchVaultEvents(effectiveStart),
+    fetchEvents(chainClient, { startLedger: effectiveStart }),
   ]);
 
   const baseEntries: XRayPayrollEntry[] = [];
+  const treasuryDeposits: Array<{ ledger: number; amount: bigint; txHash: string }> = [];
 
   for (const ev of confRes.events as ConfidentialEvent[]) {
-    if (ev.type === "transfer") {
+    if (ev.type === "deposit" && ev.to === vaultConfig.treasury) {
+      treasuryDeposits.push({ ledger: ev.ledger, amount: ev.amount, txHash: ev.txHash });
+    } else if (ev.type === "transfer") {
       baseEntries.push({
         txHash: ev.txHash,
         ledger: ev.ledger,
@@ -222,6 +320,9 @@ export async function buildReconciliationReport(params: {
 
   const baseReport: ReconciliationReport = {
     generatedAtIso: new Date().toISOString(),
+    eventWindow,
+    treasuryAddress: vaultConfig.treasury,
+    treasuryDeposits,
     vaultStats,
     inboundMuxedDeposits,
     shieldBatches: vaultEvents.shielded,

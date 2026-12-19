@@ -9,7 +9,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { cursorLedger } from "./confidential-core/chain/events.js";
+import { cursorLedger, resolveSafeStartLedger } from "./confidential-core/chain/events.js";
 
 export interface MuxedDepositEvent {
   txHash: string;
@@ -71,6 +71,7 @@ export async function fetchMuxedDeposits(
   const transferSym = xdr.ScVal.scvSymbol("transfer").toXDR("base64");
   const vaultScVal = Address.fromString(params.vaultContractId).toScVal().toXDR("base64");
   const limit = params.limit ?? 200;
+  const { effectiveStartLedger } = await resolveSafeStartLedger(server, params.startLedger);
 
   const deposits: MuxedDepositEvent[] = [];
   let cursor: string | undefined;
@@ -91,7 +92,7 @@ export async function fetchMuxedDeposits(
           limit,
         }
       : {
-          startLedger: params.startLedger,
+          startLedger: effectiveStartLedger,
           filters: [
             {
               type: "contract",

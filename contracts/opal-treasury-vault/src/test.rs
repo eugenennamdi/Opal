@@ -9,7 +9,7 @@ use soroban_sdk::{
     token, vec, Address, BytesN, Env, MuxedAddress,
 };
 
-use crate::{OpalTreasuryVault, OpalTreasuryVaultClient, VaultError};
+use crate::{OpalTreasuryVault, OpalTreasuryVaultClient, VaultError, MAX_BATCH_INVOICE_IDS};
 
 /// Minimal mock of OpenZeppelin ConfidentialToken's `deposit` entrypoint for
 /// deterministic Rust unit & `proptest` fuzz verification. Verifies the exact
@@ -33,7 +33,11 @@ impl MockConfidentialToken {
             .instance()
             .get(&soroban_sdk::symbol_short!("asset"))
             .unwrap();
-        token::Client::new(&env, &underlying).transfer(&from, &env.current_contract_address(), &amount);
+        token::Client::new(&env, &underlying).transfer(
+            &from,
+            env.current_contract_address(),
+            &amount,
+        );
         let prev: i128 = env.storage().persistent().get(&to).unwrap_or(0);
         env.storage().persistent().set(&to, &(prev + amount));
     }
@@ -74,10 +78,7 @@ impl Fixture {
         }
 
         let conf_id = env.register(MockConfidentialToken, (&token_id,));
-        let vault_id = env.register(
-            OpalTreasuryVault,
-            (&admin, &treasury, &token_id, &conf_id),
-        );
+        let vault_id = env.register(OpalTreasuryVault, (&admin, &treasury, &token_id, &conf_id));
 
         Self {
             env,
@@ -122,13 +123,13 @@ fn pooled_raw_and_hosted_muxed_invoices_shield_prooflessly() {
     f.vault().create_invoice(&1003, &5_000, &due, &f.memo(3));
 
     // #1001 paid via RAW universal SAC transfer directly to CAP-84 W-address
-    f.sac().transfer(&f.customer, &f.muxed(1001), &3_500);
+    f.sac().transfer(&f.customer, f.muxed(1001), &3_500);
     // #1002 paid in two hosted installments via pay_invoice(W-address)
-    f.vault().pay_invoice(&f.customer, &f.muxed(1002), &2_500);
-    let inv2 = f.vault().pay_invoice(&f.customer, &f.muxed(1002), &4_000);
+    f.vault().pay_invoice(&f.customer, f.muxed(1002), &2_500);
+    let inv2 = f.vault().pay_invoice(&f.customer, f.muxed(1002), &4_000);
     assert_eq!(inv2.paid_amount, 6_500);
     // #1003 paid via hosted pay_invoice
-    f.vault().pay_invoice(&f.customer, &f.muxed(1003), &5_000);
+    f.vault().pay_invoice(&f.customer, f.muxed(1003), &5_000);
 
     // Live vault balance reconciles raw ($3,500) + hosted ($11,500) = $15,000
     assert_eq!(f.vault().vault_balance(), 15_000);
@@ -200,23 +201,25 @@ fn enforces_expiry_cancellation_overpayment_and_duplicates() {
     );
 
     // Duplicate invoice ID rejected
-    f.vault().create_invoice(&10, &1_000, &(now + 100), &f.memo(1));
+    f.vault()
+        .create_invoice(&10, &1_000, &(now + 100), &f.memo(1));
     assert_eq!(
-        f.vault().try_create_invoice(&10, &1_000, &(now + 100), &f.memo(1)),
+        f.vault()
+            .try_create_invoice(&10, &1_000, &(now + 100), &f.memo(1)),
         Err(Ok(VaultError::InvoiceAlreadyExists))
     );
 
     // Overpayment rejected
     assert_eq!(
-        f.vault().try_pay_invoice(&f.customer, &f.muxed(10), &1_001),
+        f.vault().try_pay_invoice(&f.customer, f.muxed(10), &1_001),
         Err(Ok(VaultError::OverpaymentNotAllowed))
     );
 
     // Exact payment at due_at succeeds, then second payment fails as already paid
     f.env.ledger().set_timestamp(now + 100);
-    f.vault().pay_invoice(&f.customer, &f.muxed(10), &1_000);
+    f.vault().pay_invoice(&f.customer, f.muxed(10), &1_000);
     assert_eq!(
-        f.vault().try_pay_invoice(&f.customer, &f.muxed(10), &1),
+        f.vault().try_pay_invoice(&f.customer, f.muxed(10), &1),
         Err(Ok(VaultError::InvoiceAlreadyPaid))
     );
     assert_eq!(
@@ -225,10 +228,11 @@ fn enforces_expiry_cancellation_overpayment_and_duplicates() {
     );
 
     // Past due_at fails as expired
-    f.vault().create_invoice(&11, &500, &(now + 200), &f.memo(2));
+    f.vault()
+        .create_invoice(&11, &500, &(now + 200), &f.memo(2));
     f.env.ledger().set_timestamp(now + 201);
     assert_eq!(
-        f.vault().try_pay_invoice(&f.customer, &f.muxed(11), &500),
+        f.vault().try_pay_invoice(&f.customer, f.muxed(11), &500),
         Err(Ok(VaultError::InvoiceExpired))
     );
 
@@ -236,7 +240,7 @@ fn enforces_expiry_cancellation_overpayment_and_duplicates() {
     f.vault().create_invoice(&12, &500, &0, &f.memo(3));
     f.vault().cancel_invoice(&12);
     assert_eq!(
-        f.vault().try_pay_invoice(&f.customer, &f.muxed(12), &500),
+        f.vault().try_pay_invoice(&f.customer, f.muxed(12), &500),
         Err(Ok(VaultError::InvoiceCancelled))
     );
 }
@@ -252,12 +256,12 @@ fn pause_and_treasury_rotation_work() {
         Err(Ok(VaultError::Paused))
     );
     assert_eq!(
-        f.vault().try_pay_invoice(&f.customer, &f.muxed(7), &1_000),
+        f.vault().try_pay_invoice(&f.customer, f.muxed(7), &1_000),
         Err(Ok(VaultError::Paused))
     );
 
     f.vault().set_paused(&false);
-    f.vault().pay_invoice(&f.customer, &f.muxed(7), &1_000);
+    f.vault().pay_invoice(&f.customer, f.muxed(7), &1_000);
 
     let new_treasury = Address::generate(&f.env);
     f.vault().set_treasury(&new_treasury);
@@ -315,7 +319,7 @@ fn withdraw_public_and_double_cancel_guards_hold() {
     );
 
     // Fund vault via raw CAP-84 W... transfer
-    f.sac().transfer(&f.customer, &f.muxed(56), &1_500);
+    f.sac().transfer(&f.customer, f.muxed(56), &1_500);
     let dest = Address::generate(&f.env);
 
     // Zero/negative and over-balance public withdrawals rejected without mutating state
@@ -343,6 +347,28 @@ fn withdraw_public_and_double_cancel_guards_hold() {
     assert_eq!(f.vault().stats().total_public_withdrawn, 1_000);
 }
 
+#[test]
+fn shield_batch_rejects_excessive_invoice_ids() {
+    let f = Fixture::setup(1_000);
+    f.sac().transfer(&f.customer, f.muxed(1), &1_000);
+
+    let mut too_many = soroban_sdk::Vec::new(&f.env);
+    for id in 1_u64..=(MAX_BATCH_INVOICE_IDS as u64 + 1) {
+        too_many.push_back(id);
+    }
+    assert_eq!(
+        f.vault().try_shield_to_payroll(&1_000, &too_many),
+        Err(Ok(VaultError::TooManyInvoiceIds))
+    );
+
+    let mut at_limit = soroban_sdk::Vec::new(&f.env);
+    for id in 1_u64..=(MAX_BATCH_INVOICE_IDS as u64) {
+        at_limit.push_back(id);
+    }
+    let batch = f.vault().shield_to_payroll(&1_000, &at_limit);
+    assert_eq!(batch.invoice_ids.len(), MAX_BATCH_INVOICE_IDS);
+}
+
 // ---------------------------------------------------------------------------
 // Property-Based Fuzzing (`proptest`) — Core Treasury Invariants
 // ---------------------------------------------------------------------------
@@ -366,13 +392,13 @@ proptest! {
 
         // Execute raw W... transfers directly via SAC
         for (i, &amt) in raw_deposits.iter().enumerate() {
-            f.sac().transfer(&f.customer, &f.muxed((i as u64) + 1), &amt);
+            f.sac().transfer(&f.customer, f.muxed((i as u64) + 1), &amt);
         }
         // Execute hosted pay_invoice calls
         for (i, &amt) in hosted_amounts.iter().enumerate() {
             let id = (i as u64) + 1000;
             f.vault().create_invoice(&id, &amt, &0, &f.memo(i as u8));
-            f.vault().pay_invoice(&f.customer, &f.muxed(id), &amt);
+            f.vault().pay_invoice(&f.customer, f.muxed(id), &amt);
         }
 
         let live_before = f.vault().vault_balance();
@@ -414,7 +440,7 @@ proptest! {
 
         let mut paid = 0_i128;
         for amt in attempts {
-            let res = f.vault().try_pay_invoice(&f.customer, &f.muxed(77), &amt);
+            let res = f.vault().try_pay_invoice(&f.customer, f.muxed(77), &amt);
             if paid >= expected {
                 prop_assert_eq!(res, Err(Ok(VaultError::InvoiceAlreadyPaid)));
             } else if paid + amt > expected {
@@ -442,7 +468,7 @@ proptest! {
         f.vault().create_invoice(&99, &1_000, &due_at, &f.memo(9));
 
         f.env.ledger().set_timestamp(created + pay_offset);
-        let res = f.vault().try_pay_invoice(&f.customer, &f.muxed(99), &1_000);
+        let res = f.vault().try_pay_invoice(&f.customer, f.muxed(99), &1_000);
         if pay_offset <= delta_due {
             prop_assert!(res.is_ok());
         } else {
@@ -458,7 +484,7 @@ proptest! {
         excess in 1_i128..100_000_i128,
     ) {
         let f = Fixture::setup(funded);
-        f.sac().transfer(&f.customer, &f.muxed(5), &funded);
+        f.sac().transfer(&f.customer, f.muxed(5), &funded);
         let res = f.vault().try_shield_to_payroll(&(funded + excess), &vec![&f.env, 5_u64]);
         prop_assert_eq!(res, Err(Ok(VaultError::InsufficientVaultBalance)));
         prop_assert_eq!(f.vault().vault_balance(), funded);

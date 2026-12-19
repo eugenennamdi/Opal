@@ -74,10 +74,17 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
       auth: body.auth as string[],
     });
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify({ hash: out.hash, status: out.status, transactionId: out.transactionId }));
+    res.end(
+      JSON.stringify({
+        success: true,
+        hash: out.hash,
+        status: out.status,
+        transactionId: out.transactionId,
+      }),
+    );
   } catch (err) {
     res.statusCode = 502;
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify({ error: String((err as Error)?.message ?? err) }));
+    res.end(JSON.stringify({ success: false, error: String((err as Error)?.message ?? err) }));
   }
 }

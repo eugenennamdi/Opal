@@ -8,6 +8,7 @@ import {
   EyeSlash,
   Key,
   ShieldCheck,
+  Warning,
 } from "@phosphor-icons/react";
 import { STELLAR_TESTNET, formatUsdc } from "@opal/sdk";
 import type { WorkspaceSnapshot } from "../lib/opal-runtime";
@@ -58,6 +59,8 @@ export function AuditorView({
 
   const unlocked = snapshot.report.totals.auditorUnlocked;
   const demoViewKey = snapshot.deployment.sandbox.auditor.viewKeyHex;
+  const conservation = snapshot.report.conservation;
+  const eventWindow = snapshot.report.eventWindow;
 
   const liveInspectedRow = inspectedRow
     ? snapshot.report.payrollEntries.find((r) => r.cursor === inspectedRow.cursor) ?? inspectedRow
@@ -187,6 +190,21 @@ export function AuditorView({
         )}
       </section>
 
+      {eventWindow?.clamped && (
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-[11px] border border-[#B45309]/20 bg-[#FFFBEB] px-4 py-3 text-xs text-[#B45309]"
+        >
+          <Warning size={16} weight="bold" className="shrink-0" />
+          <span>
+            <strong>Soroban RPC retention window active.</strong> Testnet RPC retains ~7 days of
+            historical events (oldest available ledger #{eventWindow.oldestLedger}). Older deposits
+            prior to that cutoff are excluded from this event scan, while live vault balances
+            remain exact.
+          </span>
+        </div>
+      )}
+
       {/* Unified 4-Column Business Reconciliation Strip */}
       <section className="opal-surface overflow-hidden">
         <div className="grid grid-cols-1 divide-y divide-[#0B0D11]/[0.07] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
@@ -243,6 +261,74 @@ export function AuditorView({
             </p>
           </div>
         </div>
+
+        {/* Live Accounting Conservation Proof Strip */}
+        {conservation && (
+          <div className="grid grid-cols-1 divide-y divide-[#0B0D11]/[0.06] border-t border-[#0B0D11]/[0.07] bg-[#F7F9FB] text-xs lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+              <div className="min-w-0">
+                <span className="font-medium text-[#0B0D11]">Public vault conservation</span>
+                <p className="tabular-nums mt-0.5 font-mono text-[11px] text-[#667085]">
+                  {formatUsdc(snapshot.report.totals.totalInboundMuxed)} ={" "}
+                  {formatUsdc(snapshot.report.vaultStats.liveBalance)} +{" "}
+                  {formatUsdc(snapshot.report.vaultStats.totalShielded)}
+                  {snapshot.report.vaultStats.totalPublicWithdrawn > 0n
+                    ? ` + ${formatUsdc(snapshot.report.vaultStats.totalPublicWithdrawn)}`
+                    : ""}
+                </p>
+              </div>
+              {conservation.publicVaultBalanced ? (
+                <Tag tone="emerald" dot>
+                  $0.00 variance · Balanced
+                </Tag>
+              ) : eventWindow?.clamped ? (
+                <Tag tone="amber" dot>
+                  History truncated
+                </Tag>
+              ) : (
+                <Tag tone="amber" dot>
+                  {formatUsdc(conservation.publicVaultVariance)} variance
+                </Tag>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+              <div className="min-w-0">
+                <span className="font-medium text-[#0B0D11]">Confidential payroll conservation</span>
+                <p className="tabular-nums mt-0.5 font-mono text-[11px] text-[#667085]">
+                  {unlocked ? (
+                    <>
+                      {formatUsdc(snapshot.report.vaultStats.totalShielded)} ={" "}
+                      {formatUsdc(conservation.companyPayrollDisbursed)} +{" "}
+                      {formatUsdc(conservation.auditorUnspentPayrollPool)}
+                      {conservation.companyWithdrawals > 0n
+                        ? ` + ${formatUsdc(conservation.companyWithdrawals)}`
+                        : ""}
+                    </>
+                  ) : (
+                    <>
+                      {formatUsdc(snapshot.report.vaultStats.totalShielded)} = Encrypted payouts +
+                      Encrypted pool
+                    </>
+                  )}
+                </p>
+              </div>
+              {unlocked ? (
+                conservation.payrollPoolBalanced ? (
+                  <Tag tone="emerald" dot>
+                    $0.00 variance · Verified
+                  </Tag>
+                ) : (
+                  <Tag tone="amber" dot>
+                    {formatUsdc(conservation.payrollPoolVariance)} variance
+                  </Tag>
+                )
+              ) : (
+                <Tag tone="neutral">Unlock to verify</Tag>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Payroll Ledger Table */}
@@ -337,9 +423,17 @@ export function AuditorView({
                         Verified match · Read-only
                       </Tag>
                     ) : (
-                      <span className="text-xs text-[#667085]">
-                        Amount encrypted on Stellar
-                      </span>
+                      <div className="space-y-0.5">
+                        <span className="block text-xs text-[#475467]">
+                          {row.type === "withdraw"
+                            ? "Public cash-out · Remaining encrypted"
+                            : "Amount encrypted on Stellar"}
+                        </span>
+                        <span className="block font-mono text-[10.5px] text-[#667085]">
+                          {row.type === "withdraw" ? "b_tilde " : "v_tilde "}
+                          {row.publicView.encryptedAmountHex.slice(0, 14)}…
+                        </span>
+                      </div>
                     )}
                   </td>
 
@@ -379,6 +473,31 @@ export function AuditorView({
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* On-Chain Allowlist Policy & Compliance Anchor */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#0B0D11]/[0.06] bg-[#F7F9FB] px-6 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-[#475467]">
+            <ShieldCheck size={14} weight="bold" className="shrink-0 text-[#0A6B63]" />
+            <span className="font-medium text-[#0B0D11]">On-chain Allowlist Policy active</span>
+            <span className="text-[#667085]">
+              {inspectorMode
+                ? "OpenZeppelin AllowlistPolicyContract gates confidential registration and transfers."
+                : "Only approved business and team accounts can hold or receive private payroll."}
+            </span>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <CopyChip
+              value={snapshot.deployment.contracts.allowlist}
+              display={`Allowlist ${snapshot.deployment.contracts.allowlist.slice(0, 5)}…${snapshot.deployment.contracts.allowlist.slice(-4)}`}
+              explorerKind="contract"
+            />
+            <CopyChip
+              value={snapshot.deployment.contracts.auditor}
+              display={`Auditor #${snapshot.deployment.auditorId}`}
+              explorerKind="contract"
+            />
+          </div>
         </div>
       </section>
 

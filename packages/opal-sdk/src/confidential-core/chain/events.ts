@@ -419,6 +419,49 @@ function rpcEventCoords(id: string): { opIndex: number; eventIndex: number } {
   return { opIndex, eventIndex };
 }
 
+export interface SafeStartLedgerResult {
+  requestedStartLedger: number;
+  effectiveStartLedger: number;
+  oldestLedger: number;
+  clamped: boolean;
+}
+
+const rpcHealthCache = new WeakMap<rpc.Server, { oldestLedger: number; fetchedAt: number }>();
+const RPC_HEALTH_TTL_MS = 10_000;
+
+/**
+ * Clamps `requestedStartLedger` against the Soroban RPC node's live ~7-day
+ * retention floor (`getHealth().oldestLedger`) so `getEvents` never fails with
+ * an out-of-range error if a deployment's start ledger ages out.
+ */
+export async function resolveSafeStartLedger(
+  server: Pick<rpc.Server, "getHealth">,
+  requestedStartLedger: number,
+): Promise<SafeStartLedgerResult> {
+  let oldestLedger = 0;
+  const cached = rpcHealthCache.get(server as rpc.Server);
+  const now = Date.now();
+  if (cached && now - cached.fetchedAt < RPC_HEALTH_TTL_MS) {
+    oldestLedger = cached.oldestLedger;
+  } else {
+    try {
+      const health = await server.getHealth();
+      oldestLedger = Number(health.oldestLedger ?? 0);
+      rpcHealthCache.set(server as rpc.Server, { oldestLedger, fetchedAt: now });
+    } catch {
+      oldestLedger = 0;
+    }
+  }
+  const floor = oldestLedger > 0 ? oldestLedger + 1 : requestedStartLedger;
+  const effectiveStartLedger = Math.max(requestedStartLedger, floor);
+  return {
+    requestedStartLedger,
+    effectiveStartLedger,
+    oldestLedger,
+    clamped: effectiveStartLedger > requestedStartLedger,
+  };
+}
+
 /**
  * Fetch and parse all confidential-token events from `startLedger` (or resume
  * from `startCursor`), following pagination to the end. Event names outside
@@ -439,11 +482,16 @@ export async function fetchEvents(
     throw new Error("fetchEvents requires either startLedger or startCursor");
   }
 
+  const effectiveStart =
+    pageCursor === undefined && opts.startLedger !== undefined
+      ? (await resolveSafeStartLedger(client.server, opts.startLedger)).effectiveStartLedger
+      : opts.startLedger;
+
   for (;;) {
     const filters = [{ type: "contract" as const, contractIds: [tokenId] }];
     const req: rpc.Api.GetEventsRequest = pageCursor
       ? { filters, cursor: pageCursor, limit }
-      : { filters, startLedger: opts.startLedger!, limit };
+      : { filters, startLedger: effectiveStart!, limit };
 
     const resp = await client.server.getEvents(req);
     latestLedger = resp.latestLedger;

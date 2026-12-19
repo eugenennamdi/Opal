@@ -40,11 +40,11 @@ flowchart LR
    - Zero-database wallet state reconstructs private balances strictly from Soroban RPC events (`StateEngine`).
 
 4. **Two-Sided Selective Compliance**
-   - **Opal X-Ray Ledger & Auditor View:** Toggle live between **Public Ledger** (opaque on-chain ciphertexts `r_e`, `v_tilde`, `v_aud_s`) and **Opal Auditor View** (scoped read-only `auditor_id` view key decrypting every payout and post-balance with dual-channel circuit agreement + CSV export).
-   - **Employee Proof of Income (`disclose_recipient`):** Employees generate portable off-chain ZK UltraHonk receipts proving an exact salary payment to a landlord or lender—verified directly against live Stellar RPC state without revealing coworkers or total balances.
+   - **Opal X-Ray Ledger & Auditor View:** Toggle live between **Public Ledger** (opaque on-chain ciphertexts `r_e`, `v_tilde`, `v_aud_s`) and **Opal Auditor View** (scoped read-only `auditor_id` view key decrypting every payout and post-balance with dual-channel circuit agreement, **live `$0.00` accounting conservation checks** across both the public vault and the shielded payroll pool, on-chain `AllowlistPolicyContract` visibility, and CSV export).
+   - **Employee Proof of Income (`disclose_recipient`):** Employees generate portable off-chain ZK UltraHonk receipts proving an exact salary payment to a landlord or lender—verified directly against live Stellar RPC state without revealing coworkers or total balances, with 1-byte forgery tamper rejection.
 
-5. **Gasless Passkey UX with Zero-Key Local Fallback**
-   - Dual-mode transport ([`transport.ts`](packages/opal-sdk/src/transport.ts)) submits gaslessly via **OpenZeppelin Relayer Channels** when `OPAL_RELAYER_API_KEY` is configured and transparently falls back to direct Testnet RPC when running locally with zero `.env` secrets.
+5. **Passkey Smart Account UX with Zero-Key Local Fallback**
+   - Dual-mode transport ([`transport.ts`](packages/opal-sdk/src/transport.ts)) submits gaslessly via **OpenZeppelin Relayer Channels** when `OPAL_RELAYER_API_KEY` is configured and transparently falls back to direct Testnet RPC (including sponsored WebAuthn Passkey Smart Account deployment and live P-256 CAP-84 `W…` invoice payments via [`passkey.ts`](packages/opal-sdk/src/passkey.ts)) when running locally with zero `.env` secrets.
 
 ---
 
@@ -52,8 +52,8 @@ flowchart LR
 
 | Path | Description |
 |---|---|
-| [`contracts/opal-treasury-vault/`](contracts/opal-treasury-vault/) | `soroban-sdk 30.0.0` Rust contract (`OpalTreasuryVault`), 7 unit tests + 4 `proptest` fuzz invariants (256 randomized cases), `wasm32v1-none` release target |
-| [`packages/opal-sdk/`](packages/opal-sdk/) | Unified Protocol 30 TypeScript SDK natively on `@stellar/stellar-sdk@17.4.0` (`muxed.ts`, `vault.ts`, `confidential-ops.ts`, `transport.ts`, `reconcile.ts`, `passkey.ts`, Noir circuits & VKs) + `node:test` unit suite |
+| [`contracts/opal-treasury-vault/`](contracts/opal-treasury-vault/) | `soroban-sdk 30.0.0` Rust contract (`OpalTreasuryVault`), 8 unit tests + 4 `proptest` fuzz invariants (256 randomized cases), `rustfmt` & `clippy -D warnings` clean, `wasm32v1-none` release target |
+| [`packages/opal-sdk/`](packages/opal-sdk/) | Unified Protocol 30 TypeScript SDK natively on `@stellar/stellar-sdk@17.4.0` (`muxed.ts`, `vault.ts`, `confidential-ops.ts`, `transport.ts`, `reconcile.ts`, `passkey.ts`, Noir circuits & VKs) + 8 `node:test` unit tests + [SDK docs](packages/opal-sdk/README.md) |
 | [`apps/web/`](apps/web/) | React 19 + Vite web application with COOP/COEP browser WASM prover, interactive Testnet sandbox, Opal X-Ray Ledger, Passkey Smart Account modal, and `/api/relay` serverless proxy |
 | [`scripts/`](scripts/) | `verify.mjs` (1-command full-stack live Testnet verifier), `deploy-testnet.mjs` (full Protocol 30 deployer & seeder), `copy-wasm-assets.mjs` |
 | [`brand-kit/`](brand-kit/) | Official `04A Aperture Monolith` SVG marks, wordmark lockups, construction blueprint, social OG assets, and design tokens (`tokens.json`) |
@@ -62,34 +62,38 @@ flowchart LR
 
 ---
 
-## Quickstart & One-Command Verification (Zero Secrets Required)
+## How to run
 
 ### Prerequisites
 - **Node.js** `22.12+`
 - **Rust** + `wasm32v1-none` target + **Stellar CLI `30.0.1`** (for contract tests, WASM builds, and SEP-58 archives)
 
-### Verify Everything End-to-End Against Live Protocol 30 Testnet
+### Start the Interactive Web App (One Command, Zero Secrets)
 
 ```bash
-npm install
-npm run verify
+npm install && npm run dev
+```
+
+Open `http://localhost:5173`. The app opens on the **Opal Overview** with a live Testnet **Opal X-Ray Ledger** (`Public ledger ↔ Auditor view`) preview, then launches into the pre-funded **Opal Treasury** workspace (**Overview · Invoices · Payroll & Team · Auditor View**, `⌘K` Quick Search, slide-over settlement drawers, **Accounting Conservation Proof**, **Passkey Smart Account** creation & live WebAuthn CAP-84 payment, and a 1-click **Protocol 30 Inspector** toggle for contracts, CAP-84 `W…` addresses, and Grumpkin ciphertexts). Local dev serves `COOP: same-origin` + `COEP: credentialless` for multithreaded in-browser UltraHonk proving.
+
+### Verify Everything End-to-End Against Live Protocol 30 Testnet (One Command, Zero Secrets)
+
+```bash
+npm install && npm run verify
 ```
 
 With **zero environment variables**, `npm run verify` exits `0` only if all four stages succeed with real cryptography and live Testnet transactions:
-1. **Rust Contract & Fuzz Suite:** Runs all 11 tests (7 unit + 4 `proptest` fuzz suites, 256 cases) in `contracts/opal-treasury-vault` covering authorization guards, cancellation, public withdrawal, balance conservation, no-overpayment, expiry boundaries, and shield caps.
-2. **SDK Build, Strict Typecheck & Unit Tests:** Compiles, typechecks, and runs 6 unit tests on `@opal/sdk` natively on `@stellar/stellar-sdk@17.4.0` (CAP-84 `W…` codecs, 7-decimal stroop math, Grumpkin dual-channel audit decryption, wrong-key rejection, CSV escaping).
-3. **Live Testnet Opal X-Ray Reconciliation:** Reads the live seeded Testnet state (`deployment.testnet.json`) and asserts that public chain data keeps amounts opaque while the read-only Opal Auditor View Key decrypts exact dual-channel totals.
+1. **Rust Contract & Fuzz Suite:** Runs all 12 tests (8 unit + 4 `proptest` fuzz suites, 256 cases) in `contracts/opal-treasury-vault` covering authorization guards, cancellation, public withdrawal, `MAX_BATCH_INVOICE_IDS` (64) batch bounds, balance conservation, no-overpayment, expiry boundaries, and shield caps.
+2. **SDK Build, Strict Typecheck & Unit Tests:** Compiles, typechecks, and runs 8 unit tests on `@opal/sdk` natively on `@stellar/stellar-sdk@17.4.0` (CAP-84 `W…` codecs, 7-decimal stroop math, Grumpkin dual-channel audit decryption, public + confidential accounting conservation math, 7-day RPC retention floor clamping, wrong-key rejection, CSV escaping).
+3. **Live Testnet Opal X-Ray Reconciliation & Conservation Proof:** Reads the live seeded Testnet state (`deployment.testnet.json`) and asserts that public chain data keeps amounts opaque while the read-only Opal Auditor View Key decrypts exact dual-channel totals with `$0.00` variance across both the public vault (`Collected = Operating + Shielded`) and the confidential payroll pool (`Shielded = Disbursed + Unspent Pool`).
 4. **Fresh Live Protocol 30 E2E Round-Trip:** Encodes a fresh CAP-84 `W…` address → sends a raw `oUSDC_SAC.transfer` → asserts SAC `to_muxed_id` event emission → runs proofless `OpalTreasuryVault.shield_to_payroll()` → generates a real Noir UltraHonk proof → executes `confidential_transfer` on Testnet → decrypts with the Opal Auditor View Key → generates & third-party verifies a real ZK Employee Proof of Income (`disclose_recipient`).
 
-### Run the Interactive Web App Locally
+### Environment Variables (All Optional — Zero Secrets Required)
 
-```bash
-npm run dev
-```
-
-Open `http://localhost:5173`. The app opens on the **Opal Overview** with a live Testnet **Opal X-Ray Ledger** (`Public ledger ↔ Auditor view`) preview, then launches into the pre-funded **Opal Treasury** workspace (**Overview · Invoices · Payroll & Team · Auditor View**, `⌘K` Quick Search, slide-over settlement drawers, and a 1-click **Protocol 30 Inspector** toggle for contracts, CAP-84 `W…` addresses, and Grumpkin ciphertexts). Local dev serves `COOP: same-origin` + `COEP: credentialless` for multithreaded in-browser UltraHonk proving.
-
-*(Optional gasless Relayer mode: copy `.env.example` to `.env` and set `OPAL_RELAYER_API_KEY` from `https://channels.openzeppelin.com/testnet/gen` to route transactions through OpenZeppelin Relayer Channels.)*
+| Variable | Required? | Purpose |
+|---|---|---|
+| `OPAL_RELAYER_API_KEY` | Optional | Enables gasless **OpenZeppelin Relayer Channels** submission in `npm run verify` and `/api/relay` (generate a free Testnet key at `https://channels.openzeppelin.com/testnet/gen`). When unset, Opal automatically falls back to direct Stellar Testnet RPC. |
+| `OPAL_RELAYER_BASE_URL` | Optional | Relayer Channels endpoint override (defaults to `https://channels.openzeppelin.com/testnet`). |
 
 ### Reproducible Contract Build & SEP-58 Source Archive
 
@@ -139,6 +143,24 @@ All contracts are deployed and actively verifiable on Stellar Testnet (`https://
 | `ConfidentialToken::confidential_transfer` (WebAuthn P-256 Passkey SA + OZ Relayer) | `97.26M / 100M` CPU (confirmed on Testnet) |
 | Browser Chrome WASM UltraHonk (`transfer` cold / warm, 6 threads) | `3.88s` / `2.77s` |
 | Browser Chrome WASM ZK Proof of Income (`disclose_recipient`) | `2.02s–5.78s` prove / `0.42s–2.78s` live RPC verify |
+
+---
+
+## What Is Finished vs. Testnet Scope
+
+We follow strict engineering honesty: nothing in Opal uses mocked cryptography, fake proofs, or hardcoded balances. Here is the exact boundary between what runs live today and what remains scoped for Testnet:
+
+| Capability | Status | Details |
+|---|---|---|
+| CAP-84 `W…` muxed invoicing (raw SAC + hosted vault) | **Live on Testnet** | Single `OpalTreasuryVault` contract, deterministic `W…` derivation, expiry/cancel/no-overpayment guards, live SAC balance reconciliation |
+| Proofless lump-sum shielding (`shield_to_payroll`) | **Live on Testnet** | Nested `authorize_as_current_contract` deposit into OpenZeppelin `CompliantToken`, bounded to 64 invoice references per batch |
+| Browser WASM Noir UltraHonk confidential payouts & cash-outs | **Live on Testnet** | Real Grumpkin Pedersen commitments + UltraHonk proofs generated in browser WASM (`@aztec/bb.js@0.87.0`) and verified on-chain |
+| Read-only Auditor View Key + Accounting Conservation Proof + CSV | **Live on Testnet** | Dual-channel Grumpkin decryption, `$0.00` public & confidential conservation checks, on-chain `AllowlistPolicyContract` anchor, CSV export |
+| Employee ZK Proof of Income (`disclose_recipient`) + 3rd-party verifier | **Live on Testnet** | Portable off-chain ZK proof verified against live Stellar RPC state & pinned VK, including 1-byte tamper forgery rejection |
+| WebAuthn Passkey Smart Account (`smart-account-kit@0.11.1`) | **Live on Testnet** | Deploy seedless P-256 Passkey Smart Account & sign live `$10.00` CAP-84 invoice payment via OZ Relayer Channels or local Testnet RPC sponsor |
+| Interactive Sandbox demo keys | **Testnet-only demo scope** | Pre-funded public Testnet-only sandbox actors (`deployment.testnet.json`) let judges test end-to-end immediately with zero wallet setup |
+| Historical RPC event retention (`~7 days` on public Testnet RPC) | **Gracefully handled** | `resolveSafeStartLedger` clamps `startLedger` to `oldestLedger + 1` so queries never crash; Mainnet production pairs with an archival event indexer (e.g., Galexie / Mercury) |
+| Passkey confidential scalar recovery & security audit | **Pre-Mainnet scope** | WebAuthn Passkey accounts export a 64-char Grumpkin recovery key locally; Mainnet requires cross-device encrypted key backup, multi-sig admin policies, and an independent smart-contract audit |
 
 ---
 

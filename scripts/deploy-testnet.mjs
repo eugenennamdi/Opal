@@ -110,7 +110,7 @@ if (!cp.contracts.underlyingSac) {
   console.log(`  ✓ deployed oUSDC SAC: ${oUsdcSac}`);
 }
 
-// Open oUSDC trustlines for classic G-accounts & mint Testnet oUSDC to Customer ($100,000) & Company ($25,000)
+// Open oUSDC trustlines for classic G-accounts & mint Testnet oUSDC to Customer ($500,000) & Company ($25,000)
 if (!cp.seeded.trustlinesAndMint) {
   for (const [label, kp] of [
     ["company", company],
@@ -129,7 +129,7 @@ if (!cp.seeded.trustlinesAndMint) {
   await transport.invokeContract({
     contractId: oUsdcSac,
     method: "mint",
-    args: [new Address(customer.publicKey()).toScVal(), nativeToScVal(parseUsdc(100_000), { type: "i128" })],
+    args: [new Address(customer.publicKey()).toScVal(), nativeToScVal(parseUsdc(500_000), { type: "i128" })],
     signer: issuerSigner,
   });
   await transport.invokeContract({
@@ -140,7 +140,7 @@ if (!cp.seeded.trustlinesAndMint) {
   });
   cp.seeded.trustlinesAndMint = true;
   save();
-  console.log("  ✓ opened oUSDC trustlines & minted $100,000 oUSDC to Customer + $25,000 to Company");
+  console.log("  ✓ opened oUSDC trustlines & minted $500,000 oUSDC to Customer + $25,000 to Company");
 }
 
 // 2. Register dedicated Opal Auditor Key (auditor_id = 8) on shared Auditor Registry

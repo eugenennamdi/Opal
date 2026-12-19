@@ -28,12 +28,15 @@ import {
   proveRecipientDisclosure,
   recipientKeysFromSecret,
   verifyDisclosure,
+  type ConnectedPasskeyWallet,
   type DisclosureBundle,
   type DisclosureRequest,
   type KeyPair,
   type OpalDeployment,
+  type OpalPasskeyOptions,
   type OpalSigner,
   type ReconciliationReport,
+  type SubmissionMode,
   type TransferEvent,
   type VaultInvoice,
 } from "@opal/sdk";
@@ -161,6 +164,7 @@ export class OpalRuntime {
     this.transport = new OpalTransport({
       rpcUrl: this.deployment.rpcUrl,
       networkPassphrase: this.deployment.networkPassphrase,
+      feePayerSecret: this.deployment.sandbox.company.secretKey,
     });
     this.vault = new OpalVaultClient({
       transport: this.transport,
@@ -229,6 +233,7 @@ export class OpalRuntime {
             rpcUrl: this.deployment.rpcUrl,
             networkPassphrase: this.deployment.networkPassphrase,
             relayer: { proxyUrl: "/api/relay" },
+            feePayerSecret: this.deployment.sandbox.company.secretKey,
           });
           this.vault = new OpalVaultClient({
             transport: this.transport,
@@ -240,6 +245,69 @@ export class OpalRuntime {
     } catch {
       this.submissionMode = "rpc";
     }
+  }
+
+  getPasskeyOptions(): OpalPasskeyOptions {
+    if (this.submissionMode === "relayer") {
+      return {
+        rpcUrl: this.deployment.rpcUrl,
+        networkPassphrase: this.deployment.networkPassphrase,
+        relayerUrl: "/api/relay",
+      };
+    }
+    return {
+      rpcUrl: this.deployment.rpcUrl,
+      networkPassphrase: this.deployment.networkPassphrase,
+      deployerSecret: this.deployment.sandbox.company.secretKey,
+    };
+  }
+
+  /**
+   * Executes a real WebAuthn FaceID/TouchID-signed CAP-84 `W...` invoice payment
+   * from a connected Passkey Smart Account (`C...`) into `OpalTreasuryVault`:
+   *   1. Funds `C_passkey` with $10.00 Testnet oUSDC from the sandbox customer
+   *   2. Prompts WebAuthn P-256 signing for `oUSDC_SAC.transfer(C_passkey -> W_invoice, $10.00)`
+   *   3. Submits via OpenZeppelin Relayer Channels (or local Testnet RPC sponsor)
+   */
+  async testPasskeyCap84Payment(params: {
+    wallet: ConnectedPasskeyWallet;
+    onProgress?: ProgressCallback;
+  }): Promise<{
+    txHash: string;
+    fundingTxHash: string;
+    invoiceId: bigint;
+    muxedAddress: string;
+    cpuInsns?: number;
+    mode: SubmissionMode;
+  }> {
+    await this.init();
+    const amount = parseUsdc(10);
+    const invoiceId = BigInt(80000 + Math.floor(Math.random() * 19000));
+    const muxedAddress = this.vault.invoiceAddress(invoiceId);
+
+    params.onProgress?.("1/2 Funding your Passkey Smart Account with $10.00 Testnet oUSDC…");
+    const funding = await this.vault.transferUnderlying({
+      to: params.wallet.contractId,
+      amount,
+      signer: this.customerSigner,
+    });
+
+    params.onProgress?.("2/2 Approve with FaceID or TouchID to pay CAP-84 invoice on Stellar…");
+    const payment = await this.vault.payInvoiceRawSac({
+      invoiceId,
+      amount,
+      signer: params.wallet.signer,
+    });
+    saveMemo(invoiceId, `Passkey Smart Account Test Payment #${invoiceId.toString()}`);
+
+    return {
+      txHash: payment.hash,
+      fundingTxHash: funding.hash,
+      invoiceId,
+      muxedAddress,
+      cpuInsns: payment.cpuInsns,
+      mode: payment.mode,
+    };
   }
 
   getAddressLabels(): Record<string, string> {

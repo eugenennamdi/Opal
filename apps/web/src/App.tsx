@@ -713,6 +713,14 @@ export function App() {
                         />
                       </div>
                       <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#667085]">Allowlist</span>
+                        <CopyChip
+                          value={snapshot.deployment.contracts.allowlist}
+                          display={`${snapshot.deployment.contracts.allowlist.slice(0, 5)}…${snapshot.deployment.contracts.allowlist.slice(-4)}`}
+                          explorerKind="contract"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-[#667085]">
                           Auditor #{snapshot.deployment.auditorId}
                         </span>
@@ -918,16 +926,32 @@ export function App() {
       <PasskeyModal
         open={passkeyOpen}
         onClose={() => setPasskeyOpen(false)}
+        submissionMode={snapshot?.submissionMode ?? opalRuntime.submissionMode}
+        passkeyOptions={opalRuntime.getPasskeyOptions()}
         connectedWallet={connectedPasskey}
         onConnected={(w) => {
           setConnectedPasskey(w);
-          toast.success("Passkey account connected", {
+          toast.success("Passkey Smart Account connected", {
             description: `Account ${w.contractId.slice(0, 8)}…${w.contractId.slice(-6)}`,
           });
         }}
         onDisconnect={() => {
+          void connectedPasskey?.kit.disconnect().catch(() => {});
           setConnectedPasskey(null);
           toast("Returned to interactive sandbox");
+        }}
+        onTestPasskeyPayment={async (wallet, onProgress) => {
+          const res = await opalRuntime.testPasskeyCap84Payment({ wallet, onProgress });
+          await refresh(undefined, { silent: true });
+          toast.success(`Passkey payment settled ($10.00)`, {
+            description: `Invoice #${res.invoiceId.toString()} · WebAuthn P-256 verified on Testnet`,
+            action: {
+              label: "View receipt",
+              onClick: () =>
+                window.open(`${STELLAR_TESTNET.explorerBaseUrl}/tx/${res.txHash}`, "_blank", "noopener"),
+            },
+          });
+          return res;
         }}
       />
     </div>
