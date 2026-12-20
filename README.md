@@ -95,40 +95,44 @@ With **zero environment variables**, `npm run verify` exits `0` only if all four
 | `OPAL_RELAYER_API_KEY` | Optional | Enables gasless **OpenZeppelin Relayer Channels** submission in `npm run verify` and `/api/relay` (generate a free Testnet key at `https://channels.openzeppelin.com/testnet/gen`). When unset, Opal automatically falls back to direct Stellar Testnet RPC. |
 | `OPAL_RELAYER_BASE_URL` | Optional | Relayer Channels endpoint override (defaults to `https://channels.openzeppelin.com/testnet`). |
 
-### Reproducible Contract Build & SEP-58 Source Archive
+### Reproducible Contract Build, On-Chain Metadata & Stellar Registry
 
 ```bash
 npm run build:contracts
 stellar contract build archive --dry-run
+stellar contract info meta --id CBXHOBW5FQ5EOB5VH74IEIXIXIF6F6I2LNII5TIIROBEF3WMRTV7M25F --network testnet
+stellar registry fetch-contract-id --network testnet unverified/opal-treasury-vault
 ```
 
 ---
 
 ## Live Protocol 30 Testnet Registry
 
-All contracts are deployed and actively verifiable on Stellar Testnet (`https://soroban-testnet.stellar.org`):
+All contracts are freshly deployed and actively verifiable on Stellar Testnet (`https://soroban-testnet.stellar.org`, `startLedger: 6347511`):
 
 | Component | Contract ID | Notes |
 |---|---|---|
-| **`OpalTreasuryVault`** | [`CAYYVFH6U35WGUJ753BNWPOVPAQLYI65CT35TITD2UP3MF2KPGJCETUW`](https://stellar.expert/explorer/testnet/contract/CAYYVFH6U35WGUJ753BNWPOVPAQLYI65CT35TITD2UP3MF2KPGJCETUW) | Custom `soroban-sdk 30.0.0`, CAP-84 `MuxedAddress`, proofless shield bridge |
-| **Dedicated `oUSDC` SAC** | [`CCELHSH6ME6WZ4LKGKEYWFAHURG27INMKKQPXYKRULWQREM7EQKET24Y`](https://stellar.expert/explorer/testnet/contract/CCELHSH6ME6WZ4LKGKEYWFAHURG27INMKKQPXYKRULWQREM7EQKET24Y) | 7-decimal Testnet USDC Stellar Asset Contract |
-| **Confidential `oUSDC` Token** | [`CCVAQSL4JSFFFWFPOEYWRYDFAAF7P3LHUVQGHZ6MAM66MXHVOA53HKXZ`](https://stellar.expert/explorer/testnet/contract/CCVAQSL4JSFFFWFPOEYWRYDFAAF7P3LHUVQGHZ6MAM66MXHVOA53HKXZ) | OpenZeppelin `CompliantTokenContract` (`sac_passthrough: false`) |
-| **Allowlist Policy** | [`CCG4SQNFVC7RZUXQ4XGARWTO5PHIBR6J5IEOWKKXPERRRA6WUEBLPJ4Z`](https://stellar.expert/explorer/testnet/contract/CCG4SQNFVC7RZUXQ4XGARWTO5PHIBR6J5IEOWKKXPERRRA6WUEBLPJ4Z) | OpenZeppelin `AllowlistPolicyContract` |
+| **`OpalTreasuryVault`** | [`CBXHOBW5FQ5EOB5VH74IEIXIXIF6F6I2LNII5TIIROBEF3WMRTV7M25F`](https://stellar.expert/explorer/testnet/contract/CBXHOBW5FQ5EOB5VH74IEIXIXIF6F6I2LNII5TIIROBEF3WMRTV7M25F) | Custom `soroban-sdk 30.0.0`, CAP-84 `MuxedAddress`, `MAX_BATCH_INVOICE_IDS = 64`, on-chain `contractmeta!` (`source_repo: github:eugenennamdi/Opal`), published on Stellar Registry as `unverified/opal-treasury-vault` (`v0.1.0`) |
+| **Dedicated `oUSDC` SAC** | [`CB73OAF5YSHVVWCTPS7NDKCMAXGVCIQ2WE4JQ3YCZQ465C43OIC3UDPV`](https://stellar.expert/explorer/testnet/contract/CB73OAF5YSHVVWCTPS7NDKCMAXGVCIQ2WE4JQ3YCZQ465C43OIC3UDPV) | 7-decimal Testnet USDC Stellar Asset Contract (`$500,000` Customer sandbox buffer) |
+| **Confidential `oUSDC` Token** | [`CBXG5LS6GX5H6LRBJHQLIJO6J5VSJ2K3X7QBUV56I3TY2ZVWDDVJ7K7D`](https://stellar.expert/explorer/testnet/contract/CBXG5LS6GX5H6LRBJHQLIJO6J5VSJ2K3X7QBUV56I3TY2ZVWDDVJ7K7D) | OpenZeppelin `CompliantTokenContract` (`sac_passthrough: false`) |
+| **Allowlist Policy** | [`CDGRKNG4KDFXPPUGCMBSORVI7ZJN5A54UQLZBMGVP7KRRYQ4HPPAVJ6R`](https://stellar.expert/explorer/testnet/contract/CDGRKNG4KDFXPPUGCMBSORVI7ZJN5A54UQLZBMGVP7KRRYQ4HPPAVJ6R) | OpenZeppelin `AllowlistPolicyContract` |
 | **UltraHonk Verifier** | [`CDBS5MQSTPJCEH3MKSNEFUMYMOCXZNMO4Y7VAVNIG3KQZRVF7OGLJ3IL`](https://stellar.expert/explorer/testnet/contract/CDBS5MQSTPJCEH3MKSNEFUMYMOCXZNMO4Y7VAVNIG3KQZRVF7OGLJ3IL) | Nethermind `ultrahonk-soroban-verifier`, all 6 VKs registered |
-| **Auditor Registry** | [`CC4FLEE3NQS42YAFHMVZV7366KZAZYJZ7CU4CFT6QPKDT6IU2F7C3DIG`](https://stellar.expert/explorer/testnet/contract/CC4FLEE3NQS42YAFHMVZV7366KZAZYJZ7CU4CFT6QPKDT6IU2F7C3DIG) | Grumpkin auditor public key (`auditor_id = 8`) |
+| **Auditor Registry** | [`CC4FLEE3NQS42YAFHMVZV7366KZAZYJZ7CU4CFT6QPKDT6IU2F7C3DIG`](https://stellar.expert/explorer/testnet/contract/CC4FLEE3NQS42YAFHMVZV7366KZAZYJZ7CU4CFT6QPKDT6IU2F7C3DIG) | Grumpkin auditor public key (`auditor_id = 9`) |
 
 ### Reference Seeded Testnet Transactions
 
 | Stage | Description | Testnet Transaction |
 |---|---|---|
-| Raw `W…` Invoice `#1001` | `$3,500` paid directly via `oUSDC_SAC.transfer(to: W…)` | [`7fab2ec2…df6b7d`](https://stellar.expert/explorer/testnet/tx/7fab2ec27ff98cc2577d70d0a28a63cb2c057fab5ab0c0b78b4d904d06df6b7d) |
-| Hosted Invoice `#1002` | `$6,500` paid via `OpalTreasuryVault.pay_invoice` | [`e1f58c75…59f38b2`](https://stellar.expert/explorer/testnet/tx/e1f58c756025730de52e9c7a3d6030019b024aa9385b5e101d0c23eba59f38b2) |
-| Hosted Invoice `#1003` | `$5,000` paid via `OpalTreasuryVault.pay_invoice` | [`24ab5392…28c0ba`](https://stellar.expert/explorer/testnet/tx/24ab5392de87a40dde4f978d0d761f631a35aa09332591c22ab48b7bb828c0ba) |
-| Open Invoice `#1004` | `$2,400` open invoice ready for live checkout (`Due in 14d`) | [`8131436c…74ba7`](https://stellar.expert/explorer/testnet/tx/8131436ce24e731bbb2cbcef14285ce9116a62398cbfaede47e7eba32ed74ba7) |
-| Lump-Sum Shield Batch | `$12,000` proofless shield (`17.65M` CPU) | [`23b473fa…473082`](https://stellar.expert/explorer/testnet/tx/23b473fa0cf97114f14c0d2fd0df9299cae65cb03c0afa7840d6f50781473082) |
-| Confidential Payout — Alice | Opaque `$5,500` UltraHonk transfer (`90.88M` CPU) | [`d5f12301…907f51`](https://stellar.expert/explorer/testnet/tx/d5f12301d5bb7b5ab1ee818c9c15d360d953e21152ab44078a5e7f8d11907f51) |
-| Confidential Payout — Bob | Opaque `$4,000` UltraHonk transfer (`90.86M` CPU) | [`e59c24ab…5857d7`](https://stellar.expert/explorer/testnet/tx/e59c24ab5e05497bcadf73b32f02de51ffb108723fad4856e58d643d935857d7) |
-| Confidential Payout — Charlie | Opaque `$2,500` UltraHonk transfer (`90.84M` CPU) | [`64677603…32b668`](https://stellar.expert/explorer/testnet/tx/64677603c27dee9906b0f7262150fffc1712147d8c1eb28b62fd32fc5d32b668) |
+| Raw `W…` Invoice `#1001` | `$3,500` paid directly via `oUSDC_SAC.transfer(to: W…)` | [`5ad34b90…06bff7e`](https://stellar.expert/explorer/testnet/tx/5ad34b904c23abab379f483f001e4043120d240573a14434944386bfa06bff7e) |
+| Hosted Invoice `#1002` | `$6,500` paid via `OpalTreasuryVault.pay_invoice` | [`cd53dfaa…d22afe8`](https://stellar.expert/explorer/testnet/tx/cd53dfaa68305aca44498395b73223db360563568b7c18ae17a4dd1c1d22afe8) |
+| Hosted Invoice `#1003` | `$5,000` paid via `OpalTreasuryVault.pay_invoice` | [`b44a8b88…88c19d1`](https://stellar.expert/explorer/testnet/tx/b44a8b8804462ae50e0b1b09e77e374357b54424fa730d447d6edb1de88c19d1) |
+| Open Invoice `#1004` | `$2,400` open invoice ready for live checkout (`Due in 14d`) | [`75d2f5ad…dd98401`](https://stellar.expert/explorer/testnet/tx/75d2f5ad15f4aaa9264b5d5d9f6d3f09ed9d4920e817125018a83bb0edd98401) |
+| Lump-Sum Shield Batch | `$12,000` proofless shield (`17.66M` CPU) | [`d8284956…7022a01`](https://stellar.expert/explorer/testnet/tx/d8284956ed1e40372d969e58a7cf5f46ebcaf5385ad57eedfb7c628cc7022a01) |
+| Confidential Payout — Alice | Opaque `$5,500` UltraHonk transfer (`90.85M` CPU) | [`37d386d3…41d482bd`](https://stellar.expert/explorer/testnet/tx/37d386d3d16b603c8572e5024b8823d4ee18330b25b656aa81ef661641d482bd) |
+| Confidential Payout — Bob | Opaque `$4,000` UltraHonk transfer (`90.87M` CPU) | [`2bcdb291…2eb88a28`](https://stellar.expert/explorer/testnet/tx/2bcdb2914fb8203bb4b137d0897ef3eeaa263cd0f4c0e964f2b9e9cf2eb88a28) |
+| Confidential Payout — Charlie | Opaque `$2,500` UltraHonk transfer (`90.89M` CPU) | [`9edbb305…9b1aa529`](https://stellar.expert/explorer/testnet/tx/9edbb305b332789a239e860275da0b2794665d1eccf8fb82963e99239b1aa529) |
+| Stellar Registry Publish | Published `unverified/opal-treasury-vault` (`v0.1.0`, WASM `7a40f378…6317`) | [`8691b9c9…73bccce5`](https://stellar.expert/explorer/testnet/tx/8691b9c952e8e9a5608d7c27c7e116ea66a3b6ed38598e830dccbb5673bccce5) |
+| Stellar Registry Register | Registered `unverified/opal-treasury-vault` → `CBXHOBW5…M25F` | [`bdaa2e89…2fc1176f`](https://stellar.expert/explorer/testnet/tx/bdaa2e89e9ac08c4b3cfe20cbbd6e14553bcf46a9abb02c99c4dd0b12fc1176f) |
 
 ---
 

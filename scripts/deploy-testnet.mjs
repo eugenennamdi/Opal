@@ -15,11 +15,16 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  Account,
   Address,
   Asset,
+  BASE_FEE,
+  Contract,
   Keypair,
   Operation,
+  TransactionBuilder,
   nativeToScVal,
+  rpc,
   xdr,
 } from "@stellar/stellar-sdk";
 import {
@@ -143,9 +148,25 @@ if (!cp.seeded.trustlinesAndMint) {
   console.log("  ✓ opened oUSDC trustlines & minted $500,000 oUSDC to Customer + $25,000 to Company");
 }
 
-// 2. Register dedicated Opal Auditor Key (auditor_id = 8) on shared Auditor Registry
-const AUDITOR_ID = 8;
-if (!cp.auditorSkHex) {
+// 2. Register dedicated Opal Auditor Key on shared Auditor Registry (auto-select next free ID >= 9)
+async function findNextFreeAuditorId(startId = 9) {
+  for (let id = startId; id < startId + 200; id++) {
+    const tx = new TransactionBuilder(
+      new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0"),
+      { fee: BASE_FEE, networkPassphrase },
+    )
+      .addOperation(new Contract(SHARED_REGISTRIES.auditor).call("get_key", xdr.ScVal.scvU32(id)))
+      .setTimeout(30)
+      .build();
+    const sim = await transport.server.simulateTransaction(tx);
+    const exists = !rpc.Api.isSimulationError(sim) && sim.result?.retval?.type !== "scvVoid";
+    if (!exists) return id;
+  }
+  throw new Error("Could not find a free auditor_id on AuditorRegistry");
+}
+
+if (!cp.auditorSkHex || !cp.auditorId) {
+  const auditorId = cp.auditorId ?? (await findNextFreeAuditorId(9));
   const audSk = randomScalar();
   const audPub = scalarMul(audSk, H);
   const regAdminSigner = keypairOpalSigner(regAdmin.secret(), networkPassphrase);
@@ -153,17 +174,19 @@ if (!cp.auditorSkHex) {
     contractId: SHARED_REGISTRIES.auditor,
     method: "register_key",
     args: [
-      xdr.ScVal.scvU32(AUDITOR_ID),
+      xdr.ScVal.scvU32(auditorId),
       xdr.ScVal.scvBytes(new Uint8Array(pointToBytes(audPub))),
       new Address(regAdmin.publicKey()).toScVal(),
     ],
     signer: regAdminSigner,
   });
+  cp.auditorId = auditorId;
   cp.auditorSkHex = audSk.toString(16).padStart(64, "0");
   cp.auditorPubHex = Buffer.from(pointToBytes(audPub)).toString("hex");
   save();
-  console.log(`  ✓ registered Opal Auditor View Key (auditor_id=${AUDITOR_ID})`);
+  console.log(`  ✓ registered Opal Auditor View Key (auditor_id=${auditorId})`);
 }
+const AUDITOR_ID = cp.auditorId;
 const auditorSk = BigInt("0x" + cp.auditorSkHex);
 const auditorPub = scalarMul(auditorSk, H);
 
@@ -320,12 +343,12 @@ const vault = new OpalVaultClient({
 
 const dueAt = Math.floor(Date.now() / 1000) + 86400 * 30;
 if (!cp.seeded.invoices) {
-  await vault.createInvoice({ invoiceId: 1001, expectedAmount: parseUsdc(3500), dueAt, memo: "Q4 API Platform Retainer — Northstar Corp", signer: companyOpalSigner });
-  await vault.createInvoice({ invoiceId: 1002, expectedAmount: parseUsdc(6500), dueAt, memo: "Enterprise Settlement Integration — Northstar Corp", signer: companyOpalSigner });
-  await vault.createInvoice({ invoiceId: 1003, expectedAmount: parseUsdc(5000), dueAt, memo: "Dedicated Node SLA (Dec 2026) — Northstar Corp", signer: companyOpalSigner });
+  await vault.createInvoice({ invoiceId: 1001, expectedAmount: parseUsdc(3500), dueAt, memo: "Q4 API Platform Retainer · Northstar Corp", signer: companyOpalSigner });
+  await vault.createInvoice({ invoiceId: 1002, expectedAmount: parseUsdc(6500), dueAt, memo: "Enterprise Settlement Integration · Northstar Corp", signer: companyOpalSigner });
+  await vault.createInvoice({ invoiceId: 1003, expectedAmount: parseUsdc(5000), dueAt, memo: "Dedicated Node SLA (Dec 2026) · Northstar Corp", signer: companyOpalSigner });
   // Seed one live unpaid invoice (#1004) so judges can immediately test Raw W-SAC or Hosted Checkout!
   const openDueAt = Math.floor(Date.now() / 1000) + 86400 * 14;
-  await vault.createInvoice({ invoiceId: 1004, expectedAmount: parseUsdc(2400), dueAt: openDueAt, memo: "Q1 Security & Compliance Retainer — Northstar Corp", signer: companyOpalSigner });
+  const r4 = await vault.createInvoice({ invoiceId: 1004, expectedAmount: parseUsdc(2400), dueAt: openDueAt, memo: "Q1 Security & Compliance Retainer · Northstar Corp", signer: companyOpalSigner });
 
   // #1001 paid via RAW universal SAC transfer directly to CAP-84 W-address!
   const r1 = await vault.payInvoiceRawSac({ invoiceId: 1001, amount: parseUsdc(3500), signer: customerOpalSigner });
@@ -335,9 +358,10 @@ if (!cp.seeded.invoices) {
   cp.txHashes.invoice1001RawSac = r1.hash;
   cp.txHashes.invoice1002Hosted = r2.hash;
   cp.txHashes.invoice1003Hosted = r3.hash;
+  cp.txHashes.invoice1004Open = r4.hash;
   cp.seeded.invoices = true;
   save();
-  console.log("  ✓ seeded 3 pooled CAP-84 W-address invoices ($3,500 RAW SAC + $6,500 Hosted + $5,000 Hosted = $15,000 oUSDC)");
+  console.log("  ✓ seeded 3 pooled CAP-84 W-address invoices ($3,500 RAW SAC + $6,500 Hosted + $5,000 Hosted = $15,000 oUSDC) + open Invoice #1004 ($2,400)");
 }
 
 if (!cp.txHashes.shieldBatch1) {

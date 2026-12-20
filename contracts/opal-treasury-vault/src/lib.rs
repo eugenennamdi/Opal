@@ -14,9 +14,17 @@
 
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
-    contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    symbol_short, token, vec, Address, BytesN, Env, IntoVal, MuxedAddress, Vec,
+    contract, contractclient, contracterror, contractevent, contractimpl, contractmeta,
+    contracttype, symbol_short, token, vec, Address, BytesN, Env, IntoVal, MuxedAddress, Vec,
 };
+
+contractmeta!(key = "name", val = "OpalTreasuryVault");
+contractmeta!(key = "binver", val = "0.1.0");
+contractmeta!(key = "source_repo", val = "github:eugenennamdi/Opal");
+contractmeta!(
+    key = "desc",
+    val = "Protocol 30 CAP-84 muxed invoicing bridged prooflessly to OpenZeppelin Confidential Tokens"
+);
 
 const INSTANCE_TTL_THRESHOLD: u32 = 17_280; // ~1 day of ledgers
 const INSTANCE_TTL_BUMP: u32 = 518_400; // ~30 days of ledgers
