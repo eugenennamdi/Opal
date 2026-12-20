@@ -7,4 +7,4 @@
 
 ## Local Modifications for Stellar Protocol 30 (`@stellar/stellar-sdk@17.4.0`)
 
-Only the thin Soroban XDR/RPC wrappers in `src/confidential-core/chain/` (`admin.ts`, `client.ts`, `events.ts`, `factory.ts`, `payload.ts`) were updated from `@stellar/stellar-sdk@14` (`js-xdr@4`) to native Protocol 30 `@stellar/stellar-sdk@17.4.0` (`js-xdr@5`) so the entire Opal monorepo shares one unified Protocol 30 SDK alongside CAP-84 `W...` muxed addresses and `smart-account-kit@0.11.1`. All Grumpkin/Poseidon2 cryptography, Noir witnesses, UltraHonk proving, auditor decryption, and selective disclosure verification logic remain unmodified.
+Only the thin Soroban XDR/RPC wrappers in `src/confidential-core/chain/` (`admin.ts`, `client.ts`, `events.ts`, `factory.ts`, `payload.ts`) were updated from `@stellar/stellar-sdk@14` (`js-xdr@4`) to native Protocol 30 `@stellar/stellar-sdk@17.4.0` (`js-xdr@5`) so the entire Opal monorepo shares one unified Protocol 30 SDK alongside CAP-84 `W...` muxed addresses. All Grumpkin/Poseidon2 cryptography, Noir witnesses, UltraHonk proving, auditor decryption, and selective disclosure verification logic remain unmodified.

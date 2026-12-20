@@ -1,7 +1,6 @@
 /**
  * High-level Confidential Token operations routed through `OpalTransport`
- * (supporting both gasless OpenZeppelin Relayer Channels — including WebAuthn
- * Passkey Smart Accounts — and zero-key direct RPC fallback).
+ * (supporting both gasless OpenZeppelin Relayer Channels and zero-key direct RPC fallback).
  */
 import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import {

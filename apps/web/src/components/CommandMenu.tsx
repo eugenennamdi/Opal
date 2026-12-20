@@ -6,7 +6,6 @@ import {
   Code,
   DownloadSimple,
   Eye,
-  Fingerprint,
   House,
   MagnifyingGlass,
   Receipt,
@@ -40,7 +39,6 @@ export function CommandMenu({
   onGoLanding,
   onToggleAuditor,
   onToggleInspector,
-  onOpenPasskey,
   onExportCsv,
   onSync,
   onInspectInvoice,
@@ -54,7 +52,6 @@ export function CommandMenu({
   onGoLanding: () => void;
   onToggleAuditor: () => void;
   onToggleInspector: () => void;
-  onOpenPasskey: () => void;
   onExportCsv: () => void;
   onSync: () => void;
   onInspectInvoice: (inv: InvoiceRecord) => void;
@@ -142,14 +139,6 @@ export function CommandMenu({
         onSelect: onExportCsv,
       },
       {
-        id: "act-passkey",
-        group: "Quick actions",
-        label: "Passkey Sign-In & Sandbox",
-        hint: "FaceID / TouchID account",
-        icon: <Fingerprint size={15} weight="regular" />,
-        onSelect: onOpenPasskey,
-      },
-      {
         id: "act-sync",
         group: "Quick actions",
         label: "Refresh Live Balances",
@@ -186,7 +175,6 @@ export function CommandMenu({
     onToggleAuditor,
     onToggleInspector,
     onExportCsv,
-    onOpenPasskey,
     onSync,
     onInspectInvoice,
   ]);

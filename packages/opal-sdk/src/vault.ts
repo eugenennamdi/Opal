@@ -303,24 +303,6 @@ export class OpalVaultClient {
     });
   }
 
-  /** Transfers the underlying public SAC token (`oUSDC`) to any `G...`, `C...`, or `W...` address. */
-  async transferUnderlying(params: {
-    to: string;
-    amount: bigint;
-    signer: OpalSigner;
-  }): Promise<TxExecutionMetrics> {
-    return this.transport.invokeContract({
-      contractId: this.underlyingSac,
-      method: "transfer",
-      args: [
-        new Address(params.signer.publicKey).toScVal(),
-        Address.fromString(params.to).toScVal(),
-        nativeToScVal(params.amount, { type: "i128" }),
-      ],
-      signer: params.signer,
-    });
-  }
-
   /**
    * Prooflessly shields a pooled payroll budget from the vault's live SAC balance
    * (covering both raw `W...` transfers and hosted `pay_invoice` payments) directly

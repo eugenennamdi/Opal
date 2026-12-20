@@ -45,9 +45,9 @@ npm install && npm run verify
 
 ## Architecture Invariants
 
-- **Single Protocol 30 JS SDK:** Every package uses `@stellar/stellar-sdk@17.4.0` (`@stellar/js-xdr@5`). Do not re-introduce `@stellar/stellar-sdk@14`. When interacting with `smart-account-kit@0.11.1` (which bundles SDK 14 internally), bridge auth entries via base64 XDR strings (`entry.toXdr("base64")` → `kit.signAuthEntry(b64, ...)` → `xdr.SorobanAuthorizationEntry.fromXdr(signedB64, "base64")`).
+- **Single Protocol 30 JS SDK:** Every package uses `@stellar/stellar-sdk@17.4.0` (`@stellar/js-xdr@5`). Do not re-introduce `@stellar/stellar-sdk@14`.
 - **Vault Balance Reconciliation Invariant:** `OpalTreasuryVault::shield_to_payroll` MUST check live `token::Client::balance(&self_addr)` (never an internal counter) so passive raw `SAC.transfer(to: W…)` deposits and hosted `pay_invoice` calls never desync, and enforces `MAX_BATCH_INVOICE_IDS = 64` to prevent storage/CPU blowup.
 - **Nested Contract Auth:** `OpalTreasuryVault::shield_to_payroll` MUST call `env.authorize_as_current_contract(...)` for `underlying.transfer(vault, conf_token, amount)` before invoking `ConfidentialToken::deposit`, and `C_vault` must remain allowlisted on `AllowlistPolicyContract`.
 - **Soroban RPC 7-Day Retention Safety:** All `getEvents` queries MUST clamp `startLedger` via `resolveSafeStartLedger(server, requestedStartLedger)` against `getHealth().oldestLedger + 1` so aged deployments never crash with an RPC range error.
 - **Browser UltraHonk Proving:** `@aztec/bb.js` must load via `setUltraHonkBackendLoader` from `/bb/index.js`, Noir `.wasm` binaries must sit in `apps/web/public/`, and `COOP: same-origin` + `COEP: credentialless` headers must remain enabled in `vite.config.ts` and `vercel.json`.
-- **Soroban CPU Budget:** Single-signer WebAuthn Passkey Smart Account + UltraHonk `confidential_transfer` uses `97.26M / 100M` CPU. Never attach additional policy contracts to the confidential token signer rule; attach spending policies only to `OpalTreasuryVault` (`14.89M` CPU).
+- **Soroban CPU Budget:** UltraHonk `confidential_transfer` uses `~91M / 100M` CPU. Keep confidential transfer calls lightweight; attach spending or treasury policies to `OpalTreasuryVault` (`14.9M` CPU).

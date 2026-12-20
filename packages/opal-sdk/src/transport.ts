@@ -2,8 +2,7 @@
  * Dual-mode Protocol 30 Soroban transaction transport:
  *
  * 1. **Gasless Relayer Mode (OpenZeppelin Relayer Channels / Proxy):**
- *    Signs ONLY the Soroban authorization entry (`authorizeEntry` for Ed25519
- *    or WebAuthn `AuthPayload` for Passkey Smart Accounts) and submits
+ *    Signs ONLY the Soroban authorization entry (`authorizeEntry`) and submits
  *    `{ func, auth }` to OpenZeppelin Relayer Channels so the user pays 0 XLM gas.
  *
  * 2. **Zero-Key Direct RPC Mode (Friendbot Fallback):**
@@ -50,8 +49,6 @@ export interface TxExecutionMetrics {
  * (direct RPC mode) or a standalone Soroban auth entry (gasless Relayer mode).
  */
 export interface OpalSigner extends Signer {
-  /** True when the principal is a smart account `C...` (requires relayer or fee payer). */
-  isSmartAccount?: boolean;
   /** Sign a single Soroban authorization entry for gasless `{ func, auth }` submission. */
   signAuthEntry?(
     entry: xdr.SorobanAuthorizationEntry,
@@ -65,7 +62,6 @@ export function keypairOpalSigner(secretKey: string, networkPassphrase: string):
   const kp = Keypair.fromSecret(secretKey);
   return {
     publicKey: kp.publicKey(),
-    isSmartAccount: false,
     async sign(txXdrBase64: string): Promise<string> {
       const tx = TransactionBuilder.fromXDR(txXdrBase64, networkPassphrase);
       tx.sign(kp);
@@ -125,22 +121,18 @@ export class OpalTransport {
   readonly server: rpc.Server;
   readonly networkPassphrase: string;
   readonly relayer?: RelayerConfig;
-  readonly feePayerSecret?: string;
   private channelsClient?: ChannelsClient;
 
   constructor(params: {
     rpcUrl: string;
     networkPassphrase: string;
     relayer?: RelayerConfig;
-    /** Optional funded Testnet fee payer used to submit smart-account `{ func, auth }` calls directly via RPC when no Relayer is configured. */
-    feePayerSecret?: string;
   }) {
     this.server = new rpc.Server(params.rpcUrl, {
       allowHttp: params.rpcUrl.startsWith("http://"),
     });
     this.networkPassphrase = params.networkPassphrase;
     this.relayer = params.relayer;
-    this.feePayerSecret = params.feePayerSecret;
     if (params.relayer?.baseUrl && params.relayer?.apiKey) {
       this.channelsClient = new ChannelsClient({
         baseUrl: params.relayer.baseUrl,
@@ -163,14 +155,11 @@ export class OpalTransport {
     method: string;
     args: xdr.ScVal[];
     signer: OpalSigner;
-    /** Optional simulation source account (required if signer is a C-address smart account). */
+    /** Optional simulation source account override. */
     simulationSource?: string;
-    /** Optional per-call fee payer secret override for smart accounts in local RPC mode. */
-    feePayerSecret?: string;
     preferRelayer?: boolean;
   }): Promise<TxExecutionMetrics> {
     const { contractId, method, args, signer } = params;
-    const effectiveFeePayer = params.feePayerSecret ?? this.feePayerSecret;
     const useRelayer =
       (params.preferRelayer ?? true) &&
       this.hasRelayer &&
@@ -185,29 +174,11 @@ export class OpalTransport {
           signer,
           params.simulationSource,
         );
-      } catch (err) {
-        if (signer.isSmartAccount && !effectiveFeePayer) {
-          // Smart accounts cannot submit directly without a relayer or fee payer
-          throw err;
-        }
+      } catch {
         // Fallback cleanly to direct RPC when relayer fails
       }
     }
 
-    if (signer.isSmartAccount) {
-      if (effectiveFeePayer && typeof signer.signAuthEntry === "function") {
-        return this.invokeSmartAccountDirectRpc(
-          contractId,
-          method,
-          args,
-          signer,
-          effectiveFeePayer,
-        );
-      }
-      throw new Error(
-        `Smart account ${signer.publicKey} requires a configured OpenZeppelin Relayer or feePayerSecret`,
-      );
-    }
     return this.invokeDirectRpc(contractId, method, args, signer);
   }
 
@@ -300,103 +271,6 @@ export class OpalTransport {
     });
   }
 
-  /**
-   * Executes a Soroban contract call authorized by a Smart Account (`C...`)
-   * using a local Testnet fee payer via direct RPC (zero-key local mode).
-   * Always re-simulates after WebAuthn signing so `__check_auth` CPU and
-   * storage footprint are accurately assembled.
-   */
-  private async invokeSmartAccountDirectRpc(
-    contractId: string,
-    method: string,
-    args: xdr.ScVal[],
-    signer: OpalSigner,
-    feePayerSecret: string,
-  ): Promise<TxExecutionMetrics> {
-    const op = new Contract(contractId).call(method, ...args);
-    const hostFunc =
-      op.body.type === "invokeHostFunction"
-        ? op.body.invokeHostFunctionOp.hostFunction
-        : null;
-    if (!hostFunc) {
-      throw new Error(`Expected invokeHostFunction op for ${method}`);
-    }
-
-    const feePayerKp = Keypair.fromSecret(feePayerSecret);
-    const source = await withRpcRetry(`acct:${method}`, () =>
-      this.server.getAccount(feePayerKp.publicKey()),
-    );
-    const simTx = new TransactionBuilder(source, {
-      fee: BASE_FEE,
-      networkPassphrase: this.networkPassphrase,
-    })
-      .addOperation(op)
-      .setTimeout(180)
-      .build();
-
-    const sim = await withRpcRetry(`sim:${method}`, () =>
-      this.server.simulateTransaction(simTx),
-    );
-    if (rpc.Api.isSimulationError(sim)) {
-      throw new Error(`simulate ${method} failed: ${sim.error}`);
-    }
-
-    const expirationLedger = sim.latestLedger + 120;
-    const rawAuths = sim.result?.auth ?? [];
-    const signedAuths: xdr.SorobanAuthorizationEntry[] = [];
-    for (const entry of rawAuths) {
-      const credType = entry.credentials.type;
-      if (
-        credType === "sorobanCredentialsAddress" ||
-        credType === "sorobanCredentialsAddressV2"
-      ) {
-        signedAuths.push(
-          await signer.signAuthEntry!(entry, expirationLedger, this.networkPassphrase),
-        );
-      } else {
-        signedAuths.push(entry);
-      }
-    }
-
-    // Re-fetch sequence & re-simulate with full WebAuthn P-256 auth payloads
-    const freshSource = await withRpcRetry(`acct2:${method}`, () =>
-      this.server.getAccount(feePayerKp.publicKey()),
-    );
-    const signedTx = new TransactionBuilder(freshSource, {
-      fee: BASE_FEE,
-      networkPassphrase: this.networkPassphrase,
-    })
-      .addOperation(Operation.invokeHostFunction({ func: hostFunc, auth: signedAuths }))
-      .setTimeout(180)
-      .build();
-
-    const simSigned = await withRpcRetry(`resim:${method}`, () =>
-      this.server.simulateTransaction(signedTx),
-    );
-    if (rpc.Api.isSimulationError(simSigned)) {
-      throw new Error(`re-simulate ${method} failed: ${simSigned.error}`);
-    }
-
-    const sd = simSigned.transactionData.build();
-    const assembled = rpc.assembleTransaction(signedTx, simSigned).build();
-    assembled.sign(feePayerKp);
-
-    const sent = await this.server.sendTransaction(assembled);
-    if (sent.status === "ERROR") {
-      throw new Error(`send ${method} rejected: ${JSON.stringify(sent.errorResult)}`);
-    }
-    const res = await this.pollUntilConfirmed(sent.hash, method);
-    return {
-      hash: sent.hash,
-      ledger: res.ledger,
-      mode: "rpc",
-      cpuInsns: sd.resources.instructions,
-      writeBytes: sd.resources.writeBytes,
-      resourceFee: simSigned.minResourceFee,
-      returnValue: res.returnValue,
-    };
-  }
-
   private async invokeViaRelayer(
     contractId: string,
     method: string,
@@ -413,12 +287,7 @@ export class OpalTransport {
       throw new Error(`Expected invokeHostFunction op for ${method}`);
     }
 
-    // Use a read-only dummy source account for simulation when using a C-address smart account
-    const simAccountId =
-      simulationSource ??
-      (!signer.isSmartAccount
-        ? signer.publicKey
-        : "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF");
+    const simAccountId = simulationSource ?? signer.publicKey;
 
     let simAccount;
     try {

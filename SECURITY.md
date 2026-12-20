@@ -26,7 +26,7 @@ Verified via unit tests and 256 randomized `proptest` fuzz runs in `contracts/op
 2. **Scoped Nested Authorization:** `shield_to_payroll` invokes `env.authorize_as_current_contract(...)` strictly scoped to the single `underlying.transfer(vault, conf_token, amount)` call before invoking `ConfidentialToken::deposit`.
 3. **Invoice Guards:** Enforces exact muxed contract target (`MuxedAddress` resolving to `C_vault` with non-zero `u64` ID), duplicate invoice rejection, expiration timestamp checks, cancellation finality, and strict no-overpayment bounds.
 4. **Pause & Treasury Destination Rotation:** The vault `admin` can pause/unpause settlement (`set_paused`) and rotate the confidential treasury destination (`set_treasury`), requiring authentication from `cfg.admin`.
-5. **Soroban CPU Budget Discipline:** Single-signer WebAuthn P-256 Passkey Smart Account + UltraHonk `confidential_transfer` uses `97.26M / 100M` CPU (`2.74M` headroom). Spending-limit policies must be attached to `OpalTreasuryVault` (`14.89M` CPU), never stacked onto the confidential token signer rule.
+5. **Soroban CPU Budget Discipline:** On-chain UltraHonk `confidential_transfer` verification uses `~91M / 100M` CPU. Treasury policies and multi-sig controls should be attached to `OpalTreasuryVault` (`14.9M` CPU) rather than stacked onto confidential transfer hooks.
 
 ## Testnet Sandbox Keys Disclaimer
 
@@ -39,8 +39,8 @@ Verified via unit tests and 256 randomized `proptest` fuzz runs in `contracts/op
 Before deploying to Stellar Mainnet:
 - Complete an independent security audit of `contracts/opal-treasury-vault` alongside OpenZeppelin's audited `stellar-contracts` Confidential Token contracts.
 - Replace the 7-day Soroban RPC `getEvents` window with a persistent historical event indexer (e.g., Goldsky or Mercury).
-- Store confidential secret scalars (`sk`) in encrypted hardware/KMS or passkey-wrapped client vaults rather than ephemeral browser state.
-- Deploy `OpalTreasuryVault` behind a multi-signer Smart Account (`stellar-accounts`) with on-chain spending-limit policies.
+- Store confidential secret scalars (`sk`) in encrypted hardware/KMS-backed client vaults rather than ephemeral browser state.
+- Deploy `OpalTreasuryVault` behind a multi-signer corporate treasury admin with on-chain spending-limit policies.
 
 ## Reporting a Vulnerability
 

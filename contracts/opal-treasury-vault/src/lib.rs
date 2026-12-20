@@ -503,7 +503,7 @@ impl OpalTreasuryVault {
     }
 
     /// Rotates the confidential treasury destination account (e.g., migrating
-    /// from an Ed25519 key to a Passkey Smart Account).
+    /// to a new corporate treasury key or multi-sig contract).
     pub fn set_treasury(env: Env, new_treasury: Address) -> Result<(), VaultError> {
         let mut cfg = load_config(&env)?;
         cfg.admin.require_auth();

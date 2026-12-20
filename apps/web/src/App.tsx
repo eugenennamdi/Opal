@@ -5,8 +5,6 @@ import {
   Buildings,
   Code,
   Eye,
-  Fingerprint,
-  LockSimple,
   MagnifyingGlass,
   Receipt,
   UserCircle,
@@ -15,7 +13,6 @@ import {
   STELLAR_TESTNET,
   TESTNET_DEPLOYMENT,
   exportAuditCsv,
-  type ConnectedPasskeyWallet,
   type TransferEvent,
 } from "@opal/sdk";
 import {
@@ -39,7 +36,6 @@ import { CompanyView } from "./components/CompanyView";
 import { CustomerView } from "./components/CustomerView";
 import { EmployeeView } from "./components/EmployeeView";
 import { AuditorView } from "./components/AuditorView";
-import { PasskeyModal } from "./components/PasskeyModal";
 import { cn } from "./lib/utils";
 
 type RoleTab = "company" | "customer" | "employee" | "auditor";
@@ -80,14 +76,12 @@ export function App() {
   const [syncing, setSyncing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [auditorKey, setAuditorKey] = useState("");
-  const [passkeyOpen, setPasskeyOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [inspectedInvoice, setInspectedInvoice] = useState<InvoiceRecord | null>(null);
   const [dockRequest, setDockRequest] = useState<{
     tab: "pay" | "shield" | "invoice";
     seq: number;
   } | null>(null);
-  const [connectedPasskey, setConnectedPasskey] = useState<ConnectedPasskeyWallet | null>(null);
 
   const proverCaps = getBrowserProverCapabilities();
 
@@ -167,7 +161,7 @@ export function App() {
         setCommandOpen((prev) => !prev);
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || passkeyOpen || commandOpen) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || commandOpen) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -189,7 +183,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [surface, passkeyOpen, commandOpen, navigateWorkspace]);
+  }, [surface, commandOpen, navigateWorkspace]);
 
   const runAction = async (
     label: string,
@@ -535,15 +529,13 @@ export function App() {
             >
               <MagnifyingGlass size={15} weight="bold" />
             </Button>
-            <Button
-              type="button"
-              variant={connectedPasskey ? "secondary" : "default"}
-              size="sm"
-              onClick={() => setPasskeyOpen(true)}
+            <span
+              title="Live on Stellar Protocol 30 Testnet"
+              className="inline-flex items-center gap-1.5 rounded-[8px] bg-white px-2.5 py-1 text-[11px] font-medium text-[#475467] shadow-[inset_0_0_0_1px_rgba(11,13,17,0.08)]"
             >
-              <Fingerprint size={14} weight="bold" />
-              <span>Passkey</span>
-            </Button>
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0A6B63]" />
+              Testnet
+            </span>
           </div>
         </div>
         <div className="mt-2.5">
@@ -766,27 +758,24 @@ export function App() {
 
           {/* Bottom Rail Controls */}
           <div className="space-y-2 pt-4">
-            <button
-              type="button"
-              onClick={() => setPasskeyOpen(true)}
-              className="opal-press flex w-full cursor-pointer items-center justify-between rounded-[10px] bg-[#0B0D11] px-3 py-2.5 text-left text-xs text-white shadow-[0_1px_3px_rgba(11,13,17,0.22)] hover:bg-[#1A1E26]"
-            >
-              <span className="flex items-center gap-2 font-medium">
-                <Fingerprint
-                  size={15}
-                  weight="bold"
-                  className={connectedPasskey ? "text-[#14B8A6]" : "text-white"}
-                />
-                <span>{connectedPasskey ? "Passkey signed in" : "Passkey sign-in"}</span>
-              </span>
-              <LockSimple size={12} weight="bold" className="text-[#98A2B3]" />
-            </button>
+            <div className="rounded-[10px] bg-white/80 px-3 py-2.5 text-[11.5px] shadow-[inset_0_0_0_1px_rgba(11,13,17,0.07)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-[#0B0D11]">Interactive Sandbox</span>
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#0A6B63]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#0A6B63]" />
+                  P30 Testnet
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-[#667085]">
+                Pre-funded accounts running real browser Noir UltraHonk proofs.
+              </p>
+            </div>
 
             <button
               type="button"
               disabled={loading || syncing || busy}
               onClick={() => void refresh()}
-              className="opal-press flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[11.5px] font-medium text-[#667085] hover:bg-[#0B0D11]/[0.045] hover:text-[#0B0D11] disabled:opacity-40"
+              className="opal-press flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-white px-3 py-2 text-xs font-medium text-[#0B0D11] shadow-[0_0_0_1px_rgba(11,13,17,0.08),0_1px_2px_rgba(11,13,17,0.03)] hover:bg-[#F7F9FB] disabled:opacity-40"
             >
               <ArrowsClockwise
                 size={13}
@@ -913,45 +902,11 @@ export function App() {
           }
         }}
         onToggleInspector={() => setInspectorMode((v) => !v)}
-        onOpenPasskey={() => setPasskeyOpen(true)}
         onExportCsv={handleExportCsv}
         onSync={() => void refresh()}
         onInspectInvoice={(inv) => {
           navigateWorkspace("company");
           setInspectedInvoice(inv);
-        }}
-      />
-
-      {/* Accessible Centered Radix Passkey Dialog */}
-      <PasskeyModal
-        open={passkeyOpen}
-        onClose={() => setPasskeyOpen(false)}
-        submissionMode={snapshot?.submissionMode ?? opalRuntime.submissionMode}
-        passkeyOptions={opalRuntime.getPasskeyOptions()}
-        connectedWallet={connectedPasskey}
-        onConnected={(w) => {
-          setConnectedPasskey(w);
-          toast.success("Passkey Smart Account connected", {
-            description: `Account ${w.contractId.slice(0, 8)}…${w.contractId.slice(-6)}`,
-          });
-        }}
-        onDisconnect={() => {
-          void connectedPasskey?.kit.disconnect().catch(() => {});
-          setConnectedPasskey(null);
-          toast("Returned to interactive sandbox");
-        }}
-        onTestPasskeyPayment={async (wallet, onProgress) => {
-          const res = await opalRuntime.testPasskeyCap84Payment({ wallet, onProgress });
-          await refresh(undefined, { silent: true });
-          toast.success(`Passkey payment settled ($10.00)`, {
-            description: `Invoice #${res.invoiceId.toString()} · WebAuthn P-256 verified on Testnet`,
-            action: {
-              label: "View receipt",
-              onClick: () =>
-                window.open(`${STELLAR_TESTNET.explorerBaseUrl}/tx/${res.txHash}`, "_blank", "noopener"),
-            },
-          });
-          return res;
         }}
       />
     </div>

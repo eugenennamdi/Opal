@@ -47,16 +47,6 @@ export const STELLAR_TESTNET = {
   explorerBaseUrl: "https://stellar.expert/explorer/testnet",
 } as const;
 
-/** Canonical OpenZeppelin Smart Account Kit v0.8.0 artifacts on Stellar Testnet. */
-export const SMART_ACCOUNT_TESTNET = {
-  accountWasmHash: "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
-  webauthnVerifier: "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
-  ed25519Verifier: "CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4",
-  spendingLimitPolicy: "CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5",
-  thresholdPolicy: "CAZ2WFUDXGX265LOEARFEOYYUL6F4BYWXZLGUAWZNJY3MRFPNLSZVS4S",
-  defaultRelayerProxy: "https://smart-account-relayer-proxy.sdf-ecosystem.workers.dev",
-} as const;
-
 export const USDC_DECIMALS = 7;
 export const USDC_SCALE = 10_000_000n;
 

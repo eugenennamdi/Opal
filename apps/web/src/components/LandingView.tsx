@@ -418,14 +418,14 @@ export function LandingView({
           </div>
         </section>
 
-        {/* Quiet Protocol 30 Architecture Strip + Brand Kit Link */}
+        {/* Quiet Protocol 30 Architecture Strip */}
         <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-[13px] bg-white px-6 py-4 text-xs text-[#475467] shadow-[var(--shadow-hairline)]">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
             <span className="font-semibold text-[#0B0D11]">Stellar Protocol 30</span>
             <span>CAP-84 Muxed Addresses</span>
             <span>OpenZeppelin Confidential Tokens</span>
             <span>Noir UltraHonk</span>
-            <span>Passkey Smart Accounts</span>
+            <span>OpenZeppelin Relayer Channels</span>
           </div>
           <button
             type="button"

@@ -2,7 +2,7 @@
 
 TypeScript SDK for **Opal** on **Stellar Protocol 30 ("Bell")**, built natively on `@stellar/stellar-sdk@17.4.0`.
 
-Supports both browser (WASM UltraHonk proving, WebAuthn Passkey Smart Accounts) and Node.js (`@opal/sdk/node` circuit & VK loaders).
+Supports both browser (multithreaded WASM UltraHonk proving) and Node.js (`@opal/sdk/node` circuit & VK loaders).
 
 ## Modules
 
@@ -13,7 +13,6 @@ Supports both browser (WASM UltraHonk proving, WebAuthn Passkey Smart Accounts) 
 | `transport.ts` | Dual-mode Soroban transport: gasless OpenZeppelin Relayer Channels + zero-key direct RPC fallback |
 | `confidential-ops.ts` | On-chain invocations for OpenZeppelin Confidential Token (`register`, `deposit`, `merge`, `confidential_transfer`, `withdraw`) |
 | `reconcile.ts` | Multi-stream Auditor X-Ray reconciler, accounting conservation proof (`$0.00` variance check), in-memory Grumpkin decryption toggle, and RFC 4180 CSV export |
-| `passkey.ts` | OpenZeppelin `smart-account-kit` WebAuthn Passkey Smart Account integration (SDK-17 XDR bridge + local Testnet fee-payer support) |
 | `confidential-core/` | MIT-licensed Grumpkin Pedersen commitments, Poseidon2, Noir UltraHonk witnesses, `StateEngine`, auditor decryption, and `disclose_recipient` Proof of Income |
 
 ## Quick Examples

@@ -107,9 +107,6 @@ export default defineConfig({
           if (id.includes("@noir-lang/") || id.includes("@aztec/")) {
             return "vendor-noir";
           }
-          if (id.includes("smart-account-kit") || id.includes("@simplewebauthn/")) {
-            return "vendor-passkey";
-          }
           if (
             id.includes("@radix-ui/") ||
             id.includes("@phosphor-icons/") ||
