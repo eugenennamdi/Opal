@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
-import { ArrowUpRight, Check, Copy, LockSimple, X } from "@phosphor-icons/react";
+import { ArrowUpRight, CaretDown, Check, Copy, LockSimple, X } from "@phosphor-icons/react";
 import { STELLAR_TESTNET } from "@opal/sdk";
 import { cn } from "../../lib/utils";
 
@@ -55,15 +55,23 @@ export function Button({ className, variant, size, ...props }: ButtonProps) {
 export function FieldLabel({
   children,
   hint,
+  htmlFor,
   className,
 }: {
   children: React.ReactNode;
   hint?: string;
+  htmlFor?: string;
   className?: string;
 }) {
   return (
     <div className={cn("mb-1.5 flex items-baseline justify-between gap-2", className)}>
-      <span className="text-xs font-medium text-[#475467]">{children}</span>
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className="text-xs font-medium text-[#475467]">
+          {children}
+        </label>
+      ) : (
+        <span className="text-xs font-medium text-[#475467]">{children}</span>
+      )}
       {hint && <span className="font-mono text-[11px] text-[#667085]">{hint}</span>}
     </div>
   );
@@ -111,17 +119,25 @@ export function Select({
   ...props
 }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select
-      className={cn(
-        "h-9 w-full cursor-pointer rounded-[9px] bg-[#F7F9FB] px-3 text-[13px] text-[#0B0D11]",
-        "shadow-[inset_0_0_0_1px_rgba(11,13,17,0.1)] transition-[box-shadow,background-color] duration-150 ease-out",
-        "hover:shadow-[inset_0_0_0_1px_rgba(11,13,17,0.18)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(11,13,17,0.75)] focus:outline-none",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </select>
+    <div className="relative">
+      <select
+        className={cn(
+          "opal-select h-9 w-full cursor-pointer rounded-[9px] bg-[#F7F9FB] pl-3 pr-9 text-[13px] text-[#0B0D11]",
+          "shadow-[inset_0_0_0_1px_rgba(11,13,17,0.1)] transition-[box-shadow,background-color] duration-150 ease-out",
+          "hover:shadow-[inset_0_0_0_1px_rgba(11,13,17,0.18)] focus:bg-white focus:shadow-[inset_0_0_0_1.5px_rgba(11,13,17,0.75)] focus:outline-none",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </select>
+      <CaretDown
+        size={13}
+        weight="bold"
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#667085]"
+      />
+    </div>
   );
 }
 
@@ -256,7 +272,7 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "relative inline-flex items-center rounded-[10px] bg-[#E8ECF1]/85 p-[3px] shadow-[inset_0_0_0_1px_rgba(11,13,17,0.06)]",
+        "relative inline-flex items-center overflow-hidden rounded-[10px] bg-[#E8ECF1]/85 p-[3px] shadow-[inset_0_0_0_1px_rgba(11,13,17,0.06)]",
         className,
       )}
     >
@@ -273,7 +289,7 @@ export function SegmentedControl<T extends string>({
               aria-selected={isActive}
               type="button"
               onClick={() => onChange(opt.id)}
-              className="relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1.5 text-xs font-medium text-[#475467] transition-colors duration-150 hover:text-[#0B0D11]"
+              className="relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-1.5 text-xs font-medium text-[#475467] transition-colors duration-150 hover:text-[#0B0D11] sm:px-3"
             >
               {opt.icon}
               <span>{opt.label}</span>
@@ -300,7 +316,7 @@ export function SegmentedControl<T extends string>({
           {options.map((opt) => (
             <div
               key={opt.id}
-              className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1.5 text-xs font-medium"
+              className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-1.5 text-xs font-medium sm:px-3"
             >
               {opt.icon}
               <span>{opt.label}</span>
@@ -415,7 +431,8 @@ export function CopyChip({
           target="_blank"
           rel="noreferrer"
           onClick={(e) => e.stopPropagation()}
-          title="Inspect on Stellar Expert Testnet"
+          title="Verify live record on Stellar"
+          aria-label="Verify live record on Stellar"
           className={cn(
             "inline-flex h-5 w-5 items-center justify-center rounded-[5px] transition-colors duration-150",
             dark

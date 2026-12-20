@@ -210,7 +210,7 @@ export function App() {
         duration: 6500,
         action: res.txHash
           ? {
-              label: "View receipt",
+              label: "Verify on Stellar",
               onClick: () =>
                 window.open(`${STELLAR_TESTNET.explorerBaseUrl}/tx/${res.txHash}`, "_blank", "noopener"),
             }

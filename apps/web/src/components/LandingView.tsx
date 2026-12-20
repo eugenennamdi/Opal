@@ -273,7 +273,7 @@ export function LandingView({
                 {/* Interactive Footer Row */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#0B0D11]/[0.07] bg-[#F7F9FB] px-5 py-3.5">
                   <div className="flex items-center gap-2 text-xs text-[#475467]">
-                    <span>Total payroll run:</span>
+                    <span>Payroll run total ({previewRows.length}):</span>
                     {auditorUnlocked && totalPreviewPayroll > 0n ? (
                       <span className="tabular-nums font-mono font-semibold text-[#0A6B63]">
                         {formatUsdc(totalPreviewPayroll)}

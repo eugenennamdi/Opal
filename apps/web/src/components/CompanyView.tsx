@@ -333,9 +333,9 @@ export function CompanyView({
       />
 
       {/* Main 12-Col Asymmetric Workspace */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         {/* Left 7 cols: Clean Client Invoices Ledger */}
-        <section className="opal-surface overflow-hidden lg:col-span-7">
+        <section className="opal-surface overflow-hidden xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0B0D11]/[0.07] px-5 py-3.5">
             <div className="flex items-baseline gap-2">
               <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#0B0D11]">
@@ -477,7 +477,7 @@ export function CompanyView({
                         </p>
                         <p className="mt-0.5 text-[10.5px] text-[#667085]">
                           {inv.status === "PAID"
-                            ? "View receipt"
+                            ? "Settled"
                             : inv.status === "PARTIAL"
                               ? "Partial"
                               : inv.status === "CANCELLED"
@@ -521,7 +521,7 @@ export function CompanyView({
         </section>
 
         {/* Right 5 cols: Plain-English Move Money Action Dock */}
-        <aside className="opal-surface p-5 lg:sticky lg:top-6 lg:col-span-5">
+        <aside className="opal-surface p-5 xl:sticky xl:top-6 xl:col-span-5">
           <SegmentedControl
             ariaLabel="Business actions"
             options={DOCK_TABS}
@@ -540,13 +540,17 @@ export function CompanyView({
                 <p className="mt-1 text-xs leading-relaxed text-[#667085]">
                   {inspectorMode
                     ? "Generates a Noir UltraHonk proof in browser WASM (~3s). Amount is encrypted on-chain and visible only to recipient and auditor."
-                    : "Sends instant stablecoin pay while keeping exact salary hidden on the public blockchain. Takes ~3 seconds."}
+                    : "Generates a private proof in ~3 seconds and settles on Stellar while keeping exact salary hidden on the public ledger."}
                 </p>
               </div>
 
               <div>
-                <FieldLabel>Team member or contractor</FieldLabel>
-                <Select value={empIdx} onChange={(e) => setEmpIdx(Number(e.target.value))}>
+                <FieldLabel htmlFor="pay-recipient-select">Team member or contractor</FieldLabel>
+                <Select
+                  id="pay-recipient-select"
+                  value={empIdx}
+                  onChange={(e) => setEmpIdx(Number(e.target.value))}
+                >
                   {snapshot.employees.map((emp, i) => (
                     <option key={emp.publicKey} value={i}>
                       {emp.name} ({emp.role})
@@ -628,7 +632,7 @@ export function CompanyView({
                 <p className="mt-1 text-xs leading-relaxed text-[#667085]">
                   {inspectorMode
                     ? "Proofless homomorphic deposit from OpalTreasuryVault into Confidential oUSDC, pooling multiple invoices before payroll."
-                    : "Transfer a lump-sum payroll budget out of public view so individual salaries can never be traced back to specific client invoices."}
+                    : "Pool multiple invoices into one lump-sum payroll budget so individual salaries are decoupled from specific client invoices."}
                 </p>
               </div>
 
@@ -967,13 +971,14 @@ export function CompanyView({
                     href={`${STELLAR_TESTNET.explorerBaseUrl}/tx/${hash}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="opal-press flex items-center justify-between rounded-[9px] bg-[#0B0D11] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#1A1E26]"
+                    title="Open live transaction on Stellar Testnet explorer"
+                    className="opal-press flex items-center justify-between gap-3 rounded-[9px] bg-[#0B0D11] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#1A1E26]"
                   >
-                    <span className="font-mono">
+                    <span className="min-w-0 truncate font-mono">
                       {hash.slice(0, 12)}…{hash.slice(-10)}
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      Inspect on Stellar
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
+                      Verify on Stellar
                       <ArrowUpRight size={13} weight="bold" />
                     </span>
                   </a>

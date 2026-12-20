@@ -101,9 +101,9 @@ export function CustomerView({
               return (
                 <div
                   key={inv.id.toString()}
-                  className="flex flex-wrap items-center justify-between gap-4 px-6 py-4"
+                  className="flex flex-col gap-3.5 px-5 py-4 sm:px-6 md:flex-row md:items-center md:justify-between"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-medium text-[#0B0D11]">
                         #{inv.id.toString()}
@@ -129,7 +129,7 @@ export function CustomerView({
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="secondary"
@@ -296,14 +296,14 @@ export function CustomerView({
           {settledInvoices.map((inv) => (
             <div
               key={inv.id.toString()}
-              className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-xs transition-colors duration-150 hover:bg-[#F7F9FB]"
+              className="flex flex-col gap-2.5 px-5 py-3.5 text-xs transition-colors duration-150 hover:bg-[#F7F9FB] sm:flex-row sm:items-center sm:justify-between sm:px-6"
             >
-              <div className="flex flex-wrap items-center gap-2.5">
-                <CheckCircle size={15} weight="fill" className="text-[#0A6B63]" />
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+                <CheckCircle size={15} weight="fill" className="shrink-0 text-[#0A6B63]" />
                 <span className="font-mono font-medium text-[#0B0D11]">#{inv.id.toString()}</span>
-                <span className="text-[#344054]">{inv.memoLabel}</span>
+                <span className="min-w-0 truncate text-[#344054]">{inv.memoLabel}</span>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex shrink-0 items-center gap-3">
                 <span className="tabular-nums font-mono text-[13px] font-medium text-[#0B0D11]">
                   {formatUsdc(inv.effectivePaidAmount)}
                 </span>

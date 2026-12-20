@@ -236,7 +236,10 @@ export function AuditorView({
                 unlocked={unlocked}
                 large
                 align="left"
-                value={formatUsdc(snapshot.report.totals.totalDecryptedPayrollOut)}
+                value={formatUsdc(
+                  conservation?.companyPayrollDisbursed ??
+                    snapshot.report.totals.totalDecryptedPayrollOut,
+                )}
               />
             </div>
             <p className="mt-1.5 text-[11.5px] text-[#667085]">
@@ -370,7 +373,7 @@ export function AuditorView({
                 <th className="px-6 py-3 font-medium">Receipt</th>
                 <th className="px-4 py-3 font-medium">From → Recipient</th>
                 <th className="px-4 py-3 font-medium">
-                  {inspectorMode ? "On-chain ciphertext (Stellar Expert)" : "Privacy status"}
+                  {inspectorMode ? "On-chain ciphertext" : "Privacy status"}
                 </th>
                 <th className="px-6 py-3 text-right font-medium">
                   {unlocked ? "Auditor view" : "Public view"}
@@ -686,13 +689,14 @@ export function AuditorView({
               href={`${STELLAR_TESTNET.explorerBaseUrl}/tx/${liveInspectedRow.txHash}`}
               target="_blank"
               rel="noreferrer"
-              className="opal-press flex items-center justify-between rounded-[9px] bg-[#0B0D11] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#1A1E26]"
+              title="Open live transaction on Stellar Testnet explorer"
+              className="opal-press flex items-center justify-between gap-3 rounded-[9px] bg-[#0B0D11] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#1A1E26]"
             >
-              <span className="font-mono">
+              <span className="min-w-0 truncate font-mono">
                 {liveInspectedRow.txHash.slice(0, 12)}…{liveInspectedRow.txHash.slice(-10)}
               </span>
-              <span className="inline-flex items-center gap-1">
-                Verify on Stellar Expert
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
+                Verify on Stellar
                 <ArrowUpRight size={13} weight="bold" />
               </span>
             </a>

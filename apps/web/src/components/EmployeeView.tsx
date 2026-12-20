@@ -346,13 +346,17 @@ export function EmployeeView({
                     ? `Verified Income · ${formatUsdc(verification.amount)}`
                     : `Income Proof · ${artifact.employeeName}`}
                 </h3>
-                <p className="mt-1 text-xs text-[#98A2B3]">
-                  Generated in{" "}
-                  <span className="font-mono text-white">
-                    {(artifact.proveMs / 1000).toFixed(2)}s
-                  </span>{" "}
-                  · Pinned to live Stellar payment <CopyChip value={artifact.txHash} explorerKind="tx" dark />
-                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#98A2B3]">
+                  <span>
+                    Generated in{" "}
+                    <span className="font-mono text-white">
+                      {(artifact.proveMs / 1000).toFixed(2)}s
+                    </span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>Pinned to live Stellar payment</span>
+                  <CopyChip value={artifact.txHash} explorerKind="tx" dark />
+                </div>
               </div>
             </div>
 
@@ -476,8 +480,8 @@ export function EmployeeView({
               <span className="font-mono text-xs text-[#667085]">{myPayouts.length}</span>
             </div>
             <p className="mt-0.5 text-xs text-[#667085]">
-              Need to prove your income to a landlord or bank? Generate a verified Income Letter for
-              any paycheck below.
+              Need to prove your income to a landlord or bank? Generate a verified Proof of Income
+              for any paycheck below.
             </p>
           </div>
           {inspectorMode && <Tag tone="neutral">disclose_recipient · ZK</Tag>}
@@ -495,9 +499,9 @@ export function EmployeeView({
               return (
                 <div
                   key={entry.cursor}
-                  className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors duration-150 hover:bg-[#F7F9FB]"
+                  className="flex flex-col gap-3 px-5 py-4 transition-colors duration-150 hover:bg-[#F7F9FB] sm:flex-row sm:items-center sm:justify-between sm:px-6"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                       {myAmount !== undefined && (
                         <span className="tabular-nums font-mono text-[14px] font-semibold text-[#0B0D11]">
@@ -527,6 +531,7 @@ export function EmployeeView({
                     size="sm"
                     disabled={busy}
                     onClick={() => handleGenerate(entry.rawEvent as TransferEvent)}
+                    className="w-fit shrink-0"
                   >
                     <Certificate size={14} weight="bold" />
                     Verify my income
