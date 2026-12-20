@@ -10,7 +10,13 @@ import {
   Warning,
   XCircle,
 } from "@phosphor-icons/react";
-import { STELLAR_TESTNET, encodeInvoiceAddress, formatUsdc, parseUsdc } from "@opal/sdk";
+import {
+  STELLAR_TESTNET,
+  encodeInvoiceAddress,
+  formatUsdc,
+  formatUsdcInput,
+  parseUsdc,
+} from "@opal/sdk";
 import {
   isVerificationDeposit,
   type InvoiceRecord,
@@ -113,9 +119,9 @@ export function CompanyView({
   const [invMemo, setInvMemo] = useState("Q1 Infrastructure & Support Retainer · Northstar Corp");
   const [invDueDays, setInvDueDays] = useState("14");
 
-  const liveVaultNum = Number(snapshot.report.vaultStats.liveBalance) / 1e7;
+  const liveVaultBal = snapshot.report.vaultStats.liveBalance;
   const [shieldAmount, setShieldAmount] = useState(
-    liveVaultNum > 0 ? liveVaultNum.toFixed(2) : "3000",
+    liveVaultBal > 0n ? formatUsdcInput(liveVaultBal) : "3000.00",
   );
 
   const [empIdx, setEmpIdx] = useState(0);
@@ -146,10 +152,10 @@ export function CompanyView({
   }, [dock]);
 
   useEffect(() => {
-    if (liveVaultNum > 0) {
-      setShieldAmount(liveVaultNum.toFixed(2));
+    if (liveVaultBal > 0n) {
+      setShieldAmount(formatUsdcInput(liveVaultBal));
     }
-  }, [liveVaultNum]);
+  }, [liveVaultBal]);
 
   useEffect(() => {
     const cur = Number(invId);
@@ -280,8 +286,9 @@ export function CompanyView({
     await onPayEmployee({ employeeIndex: empIdx, amountUsdc: payAmount });
   };
 
-  const setShieldPct = (pct: number) => {
-    setShieldAmount((liveVaultNum * pct).toFixed(2));
+  const setShieldPct = (pct: bigint) => {
+    setShieldAmount(formatUsdcInput((liveVaultBal * pct) / 100n));
+    setFormError(null);
   };
 
   return (
@@ -526,7 +533,10 @@ export function CompanyView({
             ariaLabel="Business actions"
             options={DOCK_TABS}
             value={dock}
-            onChange={setDock}
+            onChange={(next) => {
+              setDock(next);
+              setFormError(null);
+            }}
             className="w-full"
           />
 
@@ -569,9 +579,10 @@ export function CompanyView({
                     <button
                       type="button"
                       disabled={snapshot.company.totalConfidential <= 0n}
-                      onClick={() =>
-                        setPayAmount((Number(snapshot.company.totalConfidential) / 1e7).toFixed(2))
-                      }
+                      onClick={() => {
+                        setPayAmount(formatUsdcInput(snapshot.company.totalConfidential));
+                        setFormError(null);
+                      }}
                       className="opal-press cursor-pointer rounded-[6px] bg-[#EEF1F5] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#475467] hover:bg-[#E2E7EE] hover:text-[#0B0D11] disabled:opacity-40"
                     >
                       Max
@@ -641,14 +652,14 @@ export function CompanyView({
                   <span className="text-xs font-medium text-[#475467]">Payroll budget amount</span>
                   <div className="flex items-center gap-1">
                     {[
-                      { label: "25%", pct: 0.25 },
-                      { label: "50%", pct: 0.5 },
-                      { label: "Max", pct: 1 },
+                      { label: "25%", pct: 25n },
+                      { label: "50%", pct: 50n },
+                      { label: "Max", pct: 100n },
                     ].map((chip) => (
                       <button
                         key={chip.label}
                         type="button"
-                        disabled={liveVaultNum <= 0}
+                        disabled={liveVaultBal <= 0n}
                         onClick={() => setShieldPct(chip.pct)}
                         className="opal-press cursor-pointer rounded-[6px] bg-[#EEF1F5] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#475467] hover:bg-[#E2E7EE] hover:text-[#0B0D11] disabled:opacity-40"
                       >

@@ -78,7 +78,7 @@ export async function fetchMuxedDeposits(
 
   // Soroban RPC scans a bounded ~10k ledger window per request, so a short or empty
   // page does NOT mean we reached the chain head. Page until cursor reaches latestLedger.
-  for (let page = 0; page < 40; page++) {
+  for (let page = 0; page < 100; page++) {
     const req: rpc.Api.GetEventsRequest = cursor
       ? {
           cursor,

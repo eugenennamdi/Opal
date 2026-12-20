@@ -81,6 +81,8 @@ export function AuditorView({
         setDraftKey("");
         await onClearAuditorKey();
       }
+    } catch {
+      // Error surfaced via App toast notification
     } finally {
       setLoading(false);
     }
@@ -92,6 +94,8 @@ export function AuditorView({
     setLoading(true);
     try {
       await onApplyAuditorKey(draftKey);
+    } catch {
+      // Error surfaced via App toast notification
     } finally {
       setLoading(false);
     }

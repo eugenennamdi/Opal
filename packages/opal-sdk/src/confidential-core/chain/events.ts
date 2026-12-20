@@ -487,7 +487,8 @@ export async function fetchEvents(
       ? (await resolveSafeStartLedger(client.server, opts.startLedger)).effectiveStartLedger
       : opts.startLedger;
 
-  for (;;) {
+  const MAX_PAGES = 200;
+  for (let page = 0; page < MAX_PAGES; page++) {
     const filters = [{ type: "contract" as const, contractIds: [tokenId] }];
     const req: rpc.Api.GetEventsRequest = pageCursor
       ? { filters, cursor: pageCursor, limit }

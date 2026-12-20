@@ -174,8 +174,17 @@ export class OpalTransport {
           signer,
           params.simulationSource,
         );
-      } catch {
-        // Fallback cleanly to direct RPC when relayer fails
+      } catch (err) {
+        const msg = String((err as Error)?.message ?? err);
+        if (
+          msg.includes("HostError") ||
+          msg.includes("Error(Contract") ||
+          msg.includes("Error(Auth") ||
+          msg.includes("simulate ")
+        ) {
+          throw err;
+        }
+        // Fallback cleanly to direct RPC when relayer transport/proxy fails
       }
     }
 

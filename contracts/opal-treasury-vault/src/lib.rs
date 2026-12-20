@@ -60,6 +60,8 @@ pub enum VaultError {
     CannotCancelPaidInvoice = 15,
     Overflow = 16,
     TooManyInvoiceIds = 17,
+    InvalidRecipient = 18,
+    InvalidTreasury = 19,
 }
 
 #[contracttype]
@@ -184,6 +186,16 @@ impl OpalTreasuryVault {
         underlying: Address,
         confidential_token: Address,
     ) {
+        assert!(
+            treasury != env.current_contract_address()
+                && treasury != underlying
+                && treasury != confidential_token,
+            "treasury cannot be vault or token contract"
+        );
+        assert!(
+            underlying != confidential_token,
+            "underlying and confidential token must differ"
+        );
         let cfg = VaultConfig {
             admin,
             treasury,
@@ -332,14 +344,6 @@ impl OpalTreasuryVault {
             return Err(VaultError::OverpaymentNotAllowed);
         }
 
-        let cfg = load_config(&env)?;
-        let sac = token::Client::new(&env, &cfg.underlying);
-        sac.transfer(&from, &to, &amount);
-
-        invoice.paid_amount = new_paid;
-        env.storage().persistent().set(&key, &invoice);
-        bump_persistent(&env, &key);
-
         let prev_hosted: i128 = env
             .storage()
             .instance()
@@ -348,6 +352,15 @@ impl OpalTreasuryVault {
         let next_hosted = prev_hosted
             .checked_add(amount)
             .ok_or(VaultError::Overflow)?;
+
+        let cfg = load_config(&env)?;
+        let sac = token::Client::new(&env, &cfg.underlying);
+        sac.transfer(&from, &to, &amount);
+
+        invoice.paid_amount = new_paid;
+        env.storage().persistent().set(&key, &invoice);
+        bump_persistent(&env, &key);
+
         env.storage()
             .instance()
             .set(&DataKey::TotalCollectedHosted, &next_hosted);
@@ -392,6 +405,23 @@ impl OpalTreasuryVault {
             return Err(VaultError::InsufficientVaultBalance);
         }
 
+        let batch_id = env
+            .storage()
+            .instance()
+            .get::<DataKey, u64>(&DataKey::BatchCount)
+            .unwrap_or(0)
+            .checked_add(1)
+            .ok_or(VaultError::Overflow)?;
+
+        let prev_shielded: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalShielded)
+            .unwrap_or(0);
+        let next_shielded = prev_shielded
+            .checked_add(amount)
+            .ok_or(VaultError::Overflow)?;
+
         // Authorize the nested `underlying.transfer(vault -> conf_token, amount)`
         // that `ConfidentialToken::deposit` executes on our behalf.
         env.authorize_as_current_contract(vec![
@@ -409,23 +439,6 @@ impl OpalTreasuryVault {
 
         let conf = ConfidentialTokenClient::new(&env, &cfg.confidential_token);
         conf.deposit(&self_addr, &cfg.treasury, &amount);
-
-        let batch_id = env
-            .storage()
-            .instance()
-            .get::<DataKey, u64>(&DataKey::BatchCount)
-            .unwrap_or(0)
-            .checked_add(1)
-            .ok_or(VaultError::Overflow)?;
-
-        let prev_shielded: i128 = env
-            .storage()
-            .instance()
-            .get(&DataKey::TotalShielded)
-            .unwrap_or(0);
-        let next_shielded = prev_shielded
-            .checked_add(amount)
-            .ok_or(VaultError::Overflow)?;
 
         env.storage()
             .instance()
@@ -471,12 +484,13 @@ impl OpalTreasuryVault {
         }
 
         let self_addr = env.current_contract_address();
+        if to == self_addr {
+            return Err(VaultError::InvalidRecipient);
+        }
         let sac = token::Client::new(&env, &cfg.underlying);
         if sac.balance(&self_addr) < amount {
             return Err(VaultError::InsufficientVaultBalance);
         }
-
-        sac.transfer(&self_addr, &to, &amount);
 
         let prev: i128 = env
             .storage()
@@ -484,6 +498,9 @@ impl OpalTreasuryVault {
             .get(&DataKey::TotalPublicWithdrawn)
             .unwrap_or(0);
         let next = prev.checked_add(amount).ok_or(VaultError::Overflow)?;
+
+        sac.transfer(&self_addr, &to, &amount);
+
         env.storage()
             .instance()
             .set(&DataKey::TotalPublicWithdrawn, &next);
@@ -515,6 +532,12 @@ impl OpalTreasuryVault {
     pub fn set_treasury(env: Env, new_treasury: Address) -> Result<(), VaultError> {
         let mut cfg = load_config(&env)?;
         cfg.admin.require_auth();
+        if new_treasury == env.current_contract_address()
+            || new_treasury == cfg.underlying
+            || new_treasury == cfg.confidential_token
+        {
+            return Err(VaultError::InvalidTreasury);
+        }
         let old_treasury = cfg.treasury;
         cfg.treasury = new_treasury.clone();
         env.storage().instance().set(&DataKey::Config, &cfg);

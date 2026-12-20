@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, CheckCircle } from "@phosphor-icons/react";
-import { encodeInvoiceAddress, formatUsdc, parseUsdc } from "@opal/sdk";
+import { encodeInvoiceAddress, formatUsdc, formatUsdcInput, parseUsdc } from "@opal/sdk";
 import { isVerificationDeposit, type WorkspaceSnapshot } from "../lib/opal-runtime";
 import { Button, CopyChip, FieldLabel, Input, Tag } from "./ui/primitives";
 
@@ -96,7 +96,7 @@ export function CustomerView({
           <div className="divide-y divide-[#0B0D11]/[0.06]">
             {openInvoices.map((inv) => {
               const remaining = inv.expectedAmount - inv.effectivePaidAmount;
-              const remainingStr = (Number(remaining) / 1e7).toFixed(2);
+              const remainingStr = formatUsdcInput(remaining);
               const dueLabel = formatDueCountdown(inv.dueAt);
               return (
                 <div

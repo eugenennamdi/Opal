@@ -23,6 +23,7 @@ import {
   encodeInvoiceAddress,
   exportAuditCsv,
   formatUsdc,
+  formatUsdcInput,
   parseUsdc,
   pointToBytes,
   randomScalar,
@@ -70,13 +71,21 @@ describe("7-decimal USDC formatting and parsing", () => {
     assert.equal(formatUsdc(152_507_500_000n), "$15,250.75");
     assert.equal(formatUsdc(-5_000_000n), "-$0.50");
     assert.equal(formatUsdc(1n, 7), "$0.0000001");
+
+    // formatUsdcInput preserves sub-cent stroops without float rounding-up
+    assert.equal(formatUsdcInput(0n), "0.00");
+    assert.equal(formatUsdcInput(125_000_000n), "12.50");
+    assert.equal(formatUsdcInput(123_490_001n), "12.3490001");
+    assert.equal(parseUsdc(formatUsdcInput(123_490_001n)), 123_490_001n);
   });
 
-  it("rejects malformed amounts", () => {
+  it("rejects malformed and excess-precision amounts", () => {
     assert.throws(() => parseUsdc(""));
     assert.throws(() => parseUsdc("abc"));
     assert.throws(() => parseUsdc("12.34.56"));
     assert.throws(() => parseUsdc("-10"));
+    assert.throws(() => parseUsdc("0.00000001"));
+    assert.throws(() => parseUsdc("1.12345678"));
   });
 });
 
@@ -194,20 +203,23 @@ describe("Grumpkin dual-channel auditor decryption & Opal X-Ray report", () => {
     assert.equal(unlocked.conservation?.payrollPoolVariance, 0n);
     assert.equal(unlocked.conservation?.auditorUnspentPayrollPool, startBalance - payout);
 
-    // Additional shield arriving AFTER last transfer must add cleanly to unspent pool with 0 variance
+    // Additional shield arriving AFTER last transfer (even in the SAME ledger via cursor order)
+    // must add cleanly to unspent pool with 0 variance
     const extraShield = parseUsdc(1_000);
+    const sameLedgerExtra = parseUsdc(250);
     const withPostShield = applyAuditorKeyToReport(
       {
         ...baseReport,
         treasuryAddress: from,
         treasuryDeposits: [
-          { ledger: ev.ledger - 5, amount: startBalance, txHash: "b".repeat(64) },
-          { ledger: ev.ledger + 10, amount: extraShield, txHash: "c".repeat(64) },
+          { ledger: ev.ledger - 5, cursor: "6299995-0000000001", amount: startBalance, txHash: "b".repeat(64) },
+          { ledger: ev.ledger, cursor: ev.cursor + "-z", amount: sameLedgerExtra, txHash: "d".repeat(64) },
+          { ledger: ev.ledger + 10, cursor: "6300010-0000000001", amount: extraShield, txHash: "c".repeat(64) },
         ],
         vaultStats: {
           ...baseReport.vaultStats,
-          liveBalance: parseUsdc(2_000),
-          totalShielded: startBalance + extraShield,
+          liveBalance: parseUsdc(1_750),
+          totalShielded: startBalance + sameLedgerExtra + extraShield,
         },
       },
       auditorSk,
@@ -216,17 +228,28 @@ describe("Grumpkin dual-channel auditor decryption & Opal X-Ray report", () => {
     assert.equal(withPostShield.conservation?.payrollPoolBalanced, true);
     assert.equal(
       withPostShield.conservation?.auditorUnspentPayrollPool,
-      startBalance - payout + extraShield,
+      startBalance - payout + sameLedgerExtra + extraShield,
     );
 
     const relocked = applyAuditorKeyToReport(unlocked, undefined);
     assert.equal(relocked.totals.auditorUnlocked, false);
     assert.equal(relocked.payrollEntries[0]?.auditorView, undefined);
 
-    // CSV export redacts amounts when locked and reveals verified amounts when unlocked
-    const lockedCsv = exportAuditCsv(baseReport, { [from]: 'Opal "HQ"', [to]: "Alice Chen" });
+    // CSV export redacts amounts when locked, escapes quotes, and neutralizes formula injection
+    const lockedCsv = exportAuditCsv(baseReport, {
+      [from]: 'Opal "HQ"',
+      [to]: '=HYPERLINK("https://evil.example","Alice")',
+    });
     assert.ok(lockedCsv.includes('"ENCRYPTED"'));
     assert.ok(lockedCsv.includes('"Opal ""HQ"""')); // RFC 4180 quote escaping
+    assert.ok(lockedCsv.includes(`"'=HYPERLINK(""https://evil.example"",""Alice"")"`));
+
+    const bypassCsv = exportAuditCsv(baseReport, {
+      [from]: " =1+1",
+      [to]: "-$1+CMD('calc')",
+    });
+    assert.ok(bypassCsv.includes(`"' =1+1"`));
+    assert.ok(bypassCsv.includes(`"'-$1+CMD('calc')"`));
 
     const unlockedCsv = exportAuditCsv(unlocked, { [from]: "Opal Treasury", [to]: "Alice Chen" });
     assert.ok(unlockedCsv.includes('"$5,500.00"'));

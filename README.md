@@ -52,7 +52,7 @@ flowchart LR
 
 | Path | Description |
 |---|---|
-| [`contracts/opal-treasury-vault/`](contracts/opal-treasury-vault/) | `soroban-sdk 30.0.0` Rust contract (`OpalTreasuryVault`), 8 unit tests + 4 `proptest` fuzz invariants (256 randomized cases), `rustfmt` & `clippy -D warnings` clean, `wasm32v1-none` release target |
+| [`contracts/opal-treasury-vault/`](contracts/opal-treasury-vault/) | `soroban-sdk 30.0.0` Rust contract (`OpalTreasuryVault`), 9 unit tests + 4 `proptest` fuzz invariants (256 randomized cases), `rustfmt` & `clippy -D warnings` clean, `wasm32v1-none` release target |
 | [`packages/opal-sdk/`](packages/opal-sdk/) | Unified Protocol 30 TypeScript SDK natively on `@stellar/stellar-sdk@17.4.0` (`muxed.ts`, `vault.ts`, `confidential-ops.ts`, `transport.ts`, `reconcile.ts`, Noir circuits & VKs) + 8 `node:test` unit tests + [SDK docs](packages/opal-sdk/README.md) |
 | [`apps/web/`](apps/web/) | React 19 + Vite web application with COOP/COEP browser WASM prover, interactive Testnet sandbox, Opal X-Ray Ledger, Accounting Conservation Proof, ZK Proof of Income verifier, and `/api/relay` serverless proxy |
 | [`scripts/`](scripts/) | `verify.mjs` (1-command full-stack live Testnet verifier), `deploy-testnet.mjs` (full Protocol 30 deployer & seeder), `copy-wasm-assets.mjs` |
@@ -83,7 +83,7 @@ npm install && npm run verify
 ```
 
 With **zero environment variables**, `npm run verify` exits `0` only if all four stages succeed with real cryptography and live Testnet transactions:
-1. **Rust Contract & Fuzz Suite:** Runs all 12 tests (8 unit + 4 `proptest` fuzz suites, 256 cases) in `contracts/opal-treasury-vault` covering authorization guards, cancellation, public withdrawal, `MAX_BATCH_INVOICE_IDS` (64) batch bounds, balance conservation, no-overpayment, expiry boundaries, and shield caps.
+1. **Rust Contract & Fuzz Suite:** Runs all 13 tests (9 unit + 4 `proptest` fuzz suites, 256 cases) in `contracts/opal-treasury-vault` covering authorization guards, cancellation, public withdrawal, self-transfer & self-treasury rejection, `MAX_BATCH_INVOICE_IDS` (64) batch bounds, balance conservation, no-overpayment, expiry boundaries, and shield caps.
 2. **SDK Build, Strict Typecheck & Unit Tests:** Compiles, typechecks, and runs 8 unit tests on `@opal/sdk` natively on `@stellar/stellar-sdk@17.4.0` (CAP-84 `W…` codecs, 7-decimal stroop math, Grumpkin dual-channel audit decryption, public + confidential accounting conservation math, 7-day RPC retention floor clamping, wrong-key rejection, CSV escaping).
 3. **Live Testnet Opal X-Ray Reconciliation & Conservation Proof:** Reads the live seeded Testnet state (`deployment.testnet.json`) and asserts that public chain data keeps amounts opaque while the read-only Opal Auditor View Key decrypts exact dual-channel totals with `$0.00` variance across both the public vault (`Collected = Operating + Shielded`) and the confidential payroll pool (`Shielded = Disbursed + Unspent Pool`).
 4. **Fresh Live Protocol 30 E2E Round-Trip:** Encodes a fresh CAP-84 `W…` address → sends a raw `oUSDC_SAC.transfer` → asserts SAC `to_muxed_id` event emission → runs proofless `OpalTreasuryVault.shield_to_payroll()` → generates a real Noir UltraHonk proof → executes `confidential_transfer` on Testnet → decrypts with the Opal Auditor View Key → generates & third-party verifies a real ZK Employee Proof of Income (`disclose_recipient`).

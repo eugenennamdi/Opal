@@ -47,16 +47,27 @@ function relayerDevProxy(): Plugin {
           raw += chunk;
         }
         try {
+          const BASE64_RE = /^[A-Za-z0-9+/]+=*$/;
           const parsed = JSON.parse(raw) as { func?: unknown; auth?: unknown };
           if (
             typeof parsed.func !== "string" ||
-            parsed.func.trim().length === 0 ||
+            parsed.func.length === 0 ||
+            parsed.func.length > 131_072 ||
+            !BASE64_RE.test(parsed.func) ||
             !Array.isArray(parsed.auth) ||
-            !parsed.auth.every((e) => typeof e === "string" && e.length > 0)
+            parsed.auth.length > 16 ||
+            !parsed.auth.every(
+              (e) => typeof e === "string" && e.length > 0 && e.length <= 32_768 && BASE64_RE.test(e),
+            )
           ) {
             res.statusCode = 400;
             res.setHeader("content-type", "application/json");
-            res.end(JSON.stringify({ error: "Expected { func: string, auth: string[] }" }));
+            res.end(
+              JSON.stringify({
+                success: false,
+                error: "Expected { func: string, auth: string[] (max 16) }",
+              }),
+            );
             return;
           }
           const { ChannelsClient } = await import("@openzeppelin/relayer-plugin-channels");
@@ -66,7 +77,14 @@ function relayerDevProxy(): Plugin {
             auth: parsed.auth as string[],
           });
           res.setHeader("content-type", "application/json");
-          res.end(JSON.stringify({ hash: out.hash, status: out.status, transactionId: out.transactionId }));
+          res.end(
+            JSON.stringify({
+              success: true,
+              hash: out.hash,
+              status: out.status,
+              transactionId: out.transactionId,
+            }),
+          );
         } catch (err) {
           res.statusCode = 502;
           res.setHeader("content-type", "application/json");

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   CaretDown,
   Certificate,
@@ -10,7 +11,7 @@ import {
   ShieldWarning,
   WarningCircle,
 } from "@phosphor-icons/react";
-import { formatUsdc, parseUsdc, type TransferEvent } from "@opal/sdk";
+import { formatUsdc, formatUsdcInput, parseUsdc, type TransferEvent } from "@opal/sdk";
 import type { ProofOfIncomeArtifact, WorkspaceSnapshot } from "../lib/opal-runtime";
 import {
   Button,
@@ -103,8 +104,12 @@ export function EmployeeView({
   const handleGenerate = async (ev: TransferEvent) => {
     setVerification(null);
     setShowRawBundle(false);
-    const out = await onGenerateProofOfIncome({ employeeIndex: selectedIdx, event: ev });
-    setArtifact(out);
+    try {
+      const out = await onGenerateProofOfIncome({ employeeIndex: selectedIdx, event: ev });
+      setArtifact(out);
+    } catch {
+      // Error surfaced via App toast notification
+    }
   };
 
   const handleVerify = async () => {
@@ -113,6 +118,10 @@ export function EmployeeView({
     try {
       const res = await onVerifyProofOfIncome(artifact);
       setVerification(res);
+    } catch (err) {
+      toast.error("Proof verification failed", {
+        description: String((err as Error)?.message ?? err),
+      });
     } finally {
       setVerifying(false);
     }
@@ -282,7 +291,7 @@ export function EmployeeView({
               type="button"
               disabled={emp.totalConfidential <= 0n}
               onClick={() => {
-                setWithdrawAmount((Number(emp.totalConfidential) / 1e7).toFixed(2));
+                setWithdrawAmount(formatUsdcInput(emp.totalConfidential));
                 setWithdrawError(null);
               }}
               className="opal-press cursor-pointer rounded-[6px] bg-[#E8ECF1] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#475467] hover:bg-[#DCE2EA] hover:text-[#0B0D11] disabled:opacity-40"

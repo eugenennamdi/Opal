@@ -81,7 +81,7 @@ export interface ReconciliationReport {
   /** On-chain confidential treasury account configured on OpalTreasuryVault. */
   treasuryAddress?: string;
   /** Public `deposit` events targeting `treasuryAddress` (used for independent Auditor conservation checks). */
-  treasuryDeposits?: Array<{ ledger: number; amount: bigint; txHash: string }>;
+  treasuryDeposits?: Array<{ ledger: number; cursor?: string; amount: bigint; txHash: string }>;
   vaultStats: VaultStats;
   inboundMuxedDeposits: MuxedDepositEvent[];
   shieldBatches: VaultShieldEvent[];
@@ -185,6 +185,7 @@ export function applyAuditorKeyToReport(
   let companyPayrollDisbursed = 0n;
   let companyWithdrawals = 0n;
   let lastTreasuryCheckpointLedger = -1;
+  let lastTreasuryCheckpointCursor = "";
   let lastTreasuryCheckpointBalance = 0n;
   let sawTreasuryCheckpoint = false;
 
@@ -196,18 +197,36 @@ export function applyAuditorKeyToReport(
       } else {
         companyWithdrawals += entry.auditorView.amount;
       }
-      if (entry.ledger >= lastTreasuryCheckpointLedger) {
+      const isNewer =
+        entry.ledger > lastTreasuryCheckpointLedger ||
+        (entry.ledger === lastTreasuryCheckpointLedger &&
+          entry.cursor >= lastTreasuryCheckpointCursor);
+      if (isNewer) {
         lastTreasuryCheckpointLedger = entry.ledger;
+        lastTreasuryCheckpointCursor = entry.cursor;
         lastTreasuryCheckpointBalance = entry.auditorView.senderPostBalance;
         sawTreasuryCheckpoint = true;
       }
     }
   }
 
-  // Any public shield deposits arriving AFTER the last treasury transfer/withdraw sit in
-  // the unmerged receiving/spendable pool on top of the last decrypted post-balance.
+  // Any public shield deposits arriving AFTER the last treasury transfer/withdraw (including
+  // later within the same ledger via cursor order) sit in the receiving/spendable pool on top
+  // of the last decrypted post-balance.
   const depositsAfterCheckpoint = (report.treasuryDeposits ?? [])
-    .filter((d) => !sawTreasuryCheckpoint || d.ledger > lastTreasuryCheckpointLedger)
+    .filter((d) => {
+      if (!sawTreasuryCheckpoint) return true;
+      if (d.ledger > lastTreasuryCheckpointLedger) return true;
+      if (
+        d.ledger === lastTreasuryCheckpointLedger &&
+        d.cursor &&
+        lastTreasuryCheckpointCursor &&
+        d.cursor > lastTreasuryCheckpointCursor
+      ) {
+        return true;
+      }
+      return false;
+    })
     .reduce((acc, d) => acc + d.amount, 0n);
 
   const auditorUnspentPayrollPool =
@@ -273,11 +292,17 @@ export async function buildReconciliationReport(params: {
   ]);
 
   const baseEntries: XRayPayrollEntry[] = [];
-  const treasuryDeposits: Array<{ ledger: number; amount: bigint; txHash: string }> = [];
+  const treasuryDeposits: Array<{ ledger: number; cursor?: string; amount: bigint; txHash: string }> =
+    [];
 
   for (const ev of confRes.events as ConfidentialEvent[]) {
     if (ev.type === "deposit" && ev.to === vaultConfig.treasury) {
-      treasuryDeposits.push({ ledger: ev.ledger, amount: ev.amount, txHash: ev.txHash });
+      treasuryDeposits.push({
+        ledger: ev.ledger,
+        cursor: ev.cursor,
+        amount: ev.amount,
+        txHash: ev.txHash,
+      });
     } else if (ev.type === "transfer") {
       baseEntries.push({
         txHash: ev.txHash,
@@ -398,5 +423,19 @@ export function exportAuditCsv(
           : "LOCKED",
     ]);
   }
-  return rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  return rows
+    .map((r) =>
+      r
+        .map((c) => {
+          const s = String(c);
+          // Neutralize OWASP CSV formula injection (`=`, `+`, `-`, `@`, tab, CR, LF, or leading-space formula)
+          // while keeping genuine negative currency values like `-$1,234.56`.
+          const startsFormula = /^[=+\-@\t\r\n]/.test(s) || /^[=+\-@]/.test(s.trimStart());
+          const isNegativeCurrency = /^-\$[\d,]+(\.\d+)?$/.test(s);
+          const safe = startsFormula && !isNegativeCurrency ? `'${s}` : s;
+          return `"${safe.replace(/"/g, '""')}"`;
+        })
+        .join(","),
+    )
+    .join("\n");
 }

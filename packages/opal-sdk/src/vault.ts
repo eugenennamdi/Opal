@@ -367,7 +367,7 @@ export class OpalVaultClient {
     let cursor: string | undefined;
 
     // Soroban RPC scans ~10k ledgers per request; keep paging until cursor catches up to latestLedger.
-    for (let page = 0; page < 40; page++) {
+    for (let page = 0; page < 100; page++) {
       const req: rpc.Api.GetEventsRequest = cursor
         ? {
             cursor,

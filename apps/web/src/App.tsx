@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 import {
   ArrowsClockwise,
@@ -73,9 +73,15 @@ export function App() {
 
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [auditorKey, setAuditorKey] = useState("");
+  const auditorKeyRef = useRef("");
+  const refreshSeqRef = useRef(0);
+  const actionLockRef = useRef(false);
+  const snapshotRef = useRef<WorkspaceSnapshot | null>(null);
+  snapshotRef.current = snapshot;
   const [commandOpen, setCommandOpen] = useState(false);
   const [inspectedInvoice, setInspectedInvoice] = useState<InvoiceRecord | null>(null);
   const [dockRequest, setDockRequest] = useState<{
@@ -123,28 +129,38 @@ export function App() {
   }, []);
 
   const refresh = useCallback(
-    async (keyOverride?: string, opts?: { silent?: boolean }) => {
-      const effectiveKey = keyOverride !== undefined ? keyOverride : auditorKey;
-      if (snapshot) {
+    async (keyOverride?: string, opts?: { silent?: boolean; rethrow?: boolean }) => {
+      const effectiveKey = keyOverride !== undefined ? keyOverride : auditorKeyRef.current;
+      const seq = ++refreshSeqRef.current;
+      if (snapshotRef.current) {
         setSyncing(true);
       } else {
         setLoading(true);
       }
+      setLoadError(null);
       try {
         const next = await opalRuntime.loadWorkspace(effectiveKey || undefined);
+        // Drop stale out-of-order responses if a newer refresh or auditor-key toggle happened
+        if (seq !== refreshSeqRef.current) return;
         setSnapshot(next);
       } catch (err) {
+        if (seq !== refreshSeqRef.current) return;
+        const message = String((err as Error)?.message ?? err);
+        if (!snapshotRef.current) setLoadError(message);
         if (!opts?.silent) {
           toast.error("Could not refresh Stellar balances", {
-            description: String((err as Error)?.message ?? err),
+            description: message,
           });
         }
+        if (opts?.rethrow) throw err;
       } finally {
-        setLoading(false);
-        setSyncing(false);
+        if (seq === refreshSeqRef.current) {
+          setLoading(false);
+          setSyncing(false);
+        }
       }
     },
-    [auditorKey, snapshot],
+    [],
   );
 
   useEffect(() => {
@@ -194,6 +210,8 @@ export function App() {
       meta?: string;
     }>,
   ) => {
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
     setBusy(true);
     const toastId = toast.loading(label, {
       description: "Submitting on Stellar Testnet…",
@@ -223,6 +241,7 @@ export function App() {
         duration: 7000,
       });
     } finally {
+      actionLockRef.current = false;
       setBusy(false);
     }
   };
@@ -311,6 +330,10 @@ export function App() {
     employeeIndex: number;
     event: TransferEvent;
   }): Promise<ProofOfIncomeArtifact> => {
+    if (actionLockRef.current) {
+      throw new Error("Another transaction or proof is already in progress.");
+    }
+    actionLockRef.current = true;
     setBusy(true);
     const toastId = toast.loading("Creating Proof of Income", {
       description: "Generating cryptographic proof in your browser…",
@@ -334,6 +357,7 @@ export function App() {
       });
       throw err;
     } finally {
+      actionLockRef.current = false;
       setBusy(false);
     }
   };
@@ -353,10 +377,13 @@ export function App() {
 
   const applyAuditorKeyInstant = useCallback(
     async (nextKey: string) => {
-      setAuditorKey(nextKey);
-      if (snapshot) {
+      const current = snapshotRef.current;
+      if (current) {
         try {
-          const updated = opalRuntime.applyAuditorKey(snapshot, nextKey);
+          const updated = opalRuntime.applyAuditorKey(current, nextKey);
+          refreshSeqRef.current += 1; // Invalidate any older in-flight refresh
+          auditorKeyRef.current = nextKey;
+          setAuditorKey(nextKey);
           setSnapshot(updated);
           return;
         } catch (err) {
@@ -366,9 +393,11 @@ export function App() {
           throw err;
         }
       }
-      await refresh(nextKey);
+      await refresh(nextKey, { rethrow: true });
+      auditorKeyRef.current = nextKey;
+      setAuditorKey(nextKey);
     },
-    [snapshot, refresh],
+    [refresh],
   );
 
   const auditorUnlocked = Boolean(snapshot?.report.totals.auditorUnlocked);
@@ -793,8 +822,26 @@ export function App() {
           className="opal-inset-canvas flex flex-1 flex-col lg:rounded-[16px]"
         >
           <div className="mx-auto w-full max-w-[1060px] flex-1 px-5 pb-14 pt-8 sm:px-8 lg:px-10 lg:pt-9">
-            {loading || !snapshot ? (
+            {loading ? (
               <WorkspaceSkeleton />
+            ) : !snapshot ? (
+              <div className="opal-surface mx-auto mt-12 max-w-md p-6 text-center">
+                <p className="text-sm font-semibold text-[#0B0D11]">
+                  Could not connect to Stellar Protocol 30 Testnet
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#667085]">
+                  {loadError ?? "Soroban RPC did not return live vault state."}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mt-4"
+                  onClick={() => void refresh()}
+                >
+                  <ArrowsClockwise size={13} weight="bold" />
+                  Retry connection
+                </Button>
+              </div>
             ) : (
               <>
                 {tab === "company" && (

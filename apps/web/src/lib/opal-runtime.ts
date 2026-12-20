@@ -12,6 +12,7 @@ import {
   TESTNET_DEPLOYMENT,
   addressToField,
   applyAuditorKeyToReport,
+  auditorPublicKey,
   buildReconciliationReport,
   buildTransferWitness,
   buildWithdrawWitness,
@@ -25,6 +26,7 @@ import {
   newDisclosureRequest,
   parseUsdc,
   pointFromBytes,
+  pointToBytes,
   proveRecipientDisclosure,
   recipientKeysFromSecret,
   verifyDisclosure,
@@ -130,6 +132,14 @@ function saveMemo(invoiceId: bigint | number, memo: string): void {
   }
 }
 
+function bytesToHex(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i]!.toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
 function hexToBytes(hex: string): Uint8Array {
   const clean = hex.trim().replace(/^0x/i, "");
   const out = new Uint8Array(clean.length / 2);
@@ -155,7 +165,7 @@ export class OpalRuntime {
   private readonly companySigner: OpalSigner;
   private readonly customerSigner: OpalSigner;
   private readonly employeeSigners: OpalSigner[];
-  private initialized = false;
+  private initPromise?: Promise<void>;
 
   constructor() {
     this.transport = new OpalTransport({
@@ -217,29 +227,31 @@ export class OpalRuntime {
   }
 
   async init(): Promise<void> {
-    if (this.initialized) return;
-    this.initialized = true;
-    try {
-      const res = await fetch("/api/relay");
-      if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
-        const data = (await res.json()) as { configured?: boolean };
-        if (data.configured) {
-          this.submissionMode = "relayer";
-          this.transport = new OpalTransport({
-            rpcUrl: this.deployment.rpcUrl,
-            networkPassphrase: this.deployment.networkPassphrase,
-            relayer: { proxyUrl: "/api/relay" },
-          });
-          this.vault = new OpalVaultClient({
-            transport: this.transport,
-            vaultId: this.deployment.contracts.vault,
-            underlyingSac: this.deployment.contracts.underlyingSac,
-          });
+    if (this.initPromise) return this.initPromise;
+    this.initPromise = (async () => {
+      try {
+        const res = await fetch("/api/relay");
+        if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
+          const data = (await res.json()) as { configured?: boolean };
+          if (data.configured) {
+            this.submissionMode = "relayer";
+            this.transport = new OpalTransport({
+              rpcUrl: this.deployment.rpcUrl,
+              networkPassphrase: this.deployment.networkPassphrase,
+              relayer: { proxyUrl: "/api/relay" },
+            });
+            this.vault = new OpalVaultClient({
+              transport: this.transport,
+              vaultId: this.deployment.contracts.vault,
+              underlyingSac: this.deployment.contracts.underlyingSac,
+            });
+          }
         }
+      } catch {
+        this.submissionMode = "rpc";
       }
-    } catch {
-      this.submissionMode = "rpc";
-    }
+    })();
+    return this.initPromise;
   }
 
   getAddressLabels(): Record<string, string> {
@@ -260,7 +272,18 @@ export class OpalRuntime {
     if (!/^[0-9a-f]{64}$/i.test(clean)) {
       throw new Error("Auditor View Key must be a 64-character hex scalar");
     }
-    return BigInt("0x" + clean);
+    const sk = BigInt("0x" + clean);
+    if (sk === 0n) {
+      throw new Error("Auditor View Key scalar cannot be zero");
+    }
+    const derivedPubHex = bytesToHex(pointToBytes(auditorPublicKey(sk))).toLowerCase();
+    const expectedPubHex = this.deployment.sandbox.auditor.publicKeyHex.toLowerCase();
+    if (derivedPubHex !== expectedPubHex) {
+      throw new Error(
+        `Wrong Auditor View Key: derived Grumpkin public key does not match on-chain Auditor #${this.deployment.auditorId}`,
+      );
+    }
+    return sk;
   }
 
   /**
@@ -435,8 +458,9 @@ export class OpalRuntime {
     onProgress?: ProgressCallback;
   }) {
     await this.init();
-    params.onProgress?.("Submitting CAP-84 invoice to OpalTreasuryVault...");
     const amount = parseUsdc(params.amountUsdc);
+    if (amount <= 0n) throw new Error("Invoice amount must be greater than $0.00");
+    params.onProgress?.("Submitting CAP-84 invoice to OpalTreasuryVault...");
     const dueAt =
       params.dueDays > 0 ? Math.floor(Date.now() / 1000) + params.dueDays * 86400 : 0;
     const res = await this.vault.createInvoice({
@@ -470,6 +494,7 @@ export class OpalRuntime {
   }) {
     await this.init();
     const amount = parseUsdc(params.amountUsdc);
+    if (amount <= 0n) throw new Error("Payment amount must be greater than $0.00");
     if (params.rail === "raw_sac") {
       params.onProgress?.(
         `Sending ${formatUsdc(amount)} via raw oUSDC_SAC.transfer directly to CAP-84 W-address...`,
@@ -497,6 +522,7 @@ export class OpalRuntime {
   }) {
     await this.init();
     const amount = parseUsdc(params.amountUsdc);
+    if (amount <= 0n) throw new Error("Shield amount must be greater than $0.00");
     params.onProgress?.(
       `1/2 Prooflessly shielding ${formatUsdc(amount)} from OpalTreasuryVault into Confidential oUSDC...`,
     );
@@ -522,6 +548,7 @@ export class OpalRuntime {
   }) {
     await this.init();
     const amount = parseUsdc(params.amountUsdc);
+    if (amount <= 0n) throw new Error("Payout amount must be greater than $0.00");
     const emp = this.deployment.sandbox.employees[params.employeeIndex];
     const empKeys = this.employeeKeys[params.employeeIndex];
     if (!emp || !empKeys) throw new Error("Unknown recipient");
@@ -562,7 +589,7 @@ export class OpalRuntime {
     const proveMs = Math.round(performance.now() - t0);
 
     params.onProgress?.(
-      `4/4 Proof generated in ${(proveMs / 1000).toFixed(2)}s — verifying on Protocol 30 Testnet...`,
+      `4/4 Proof generated in ${(proveMs / 1000).toFixed(2)}s · verifying on Protocol 30 Testnet...`,
     );
     const txRes = await invokeConfidentialTransfer({
       transport: this.transport,
@@ -583,6 +610,7 @@ export class OpalRuntime {
   }) {
     await this.init();
     const amount = parseUsdc(params.amountUsdc);
+    if (amount <= 0n) throw new Error("Withdrawal amount must be greater than $0.00");
     const emp = this.deployment.sandbox.employees[params.employeeIndex];
     const empKeys = this.employeeKeys[params.employeeIndex];
     const empEngine = this.employeeEngines[params.employeeIndex];
@@ -621,7 +649,7 @@ export class OpalRuntime {
     const proveMs = Math.round(performance.now() - t0);
 
     params.onProgress?.(
-      `4/4 Proof ready (${(proveMs / 1000).toFixed(2)}s) — unshielding to public oUSDC on Testnet...`,
+      `4/4 Proof ready (${(proveMs / 1000).toFixed(2)}s) · unshielding to public oUSDC on Testnet...`,
     );
     const txRes = await invokeConfidentialWithdraw({
       transport: this.transport,
@@ -720,7 +748,7 @@ export class OpalRuntime {
     try {
       parsed = JSON.parse(rawJson);
     } catch {
-      throw new Error("Invalid JSON — paste a complete Opal Proof of Income JSON bundle.");
+      throw new Error("Invalid JSON: paste a complete Opal Proof of Income JSON bundle.");
     }
     if (!parsed?.request || !parsed?.bundle || typeof parsed.verifierSecretHex !== "string") {
       throw new Error(
@@ -729,13 +757,17 @@ export class OpalRuntime {
     }
     const cleanSecret = parsed.verifierSecretHex.trim().replace(/^0x/i, "");
     if (!/^[0-9a-f]{64}$/i.test(cleanSecret)) {
-      throw new Error("Invalid verifierSecretHex — expected 64-character hex scalar.");
+      throw new Error("Invalid verifierSecretHex: expected 64-character hex scalar.");
+    }
+    const secretScalar = BigInt("0x" + cleanSecret);
+    if (secretScalar === 0n) {
+      throw new Error("Invalid verifierSecretHex: scalar cannot be zero.");
     }
     await this.init();
     const prover = await getBrowserProver("disclose_recipient");
     const vkPin = await getDiscloseRecipientVkPin();
     const t0 = performance.now();
-    const keys = recipientKeysFromSecret(BigInt("0x" + cleanSecret));
+    const keys = recipientKeysFromSecret(secretScalar);
     const result = await verifyDisclosure({
       client: this.chainClient,
       bundle: parsed.bundle,

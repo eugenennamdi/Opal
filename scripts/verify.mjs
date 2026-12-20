@@ -174,7 +174,7 @@ const companySigner = keypairOpalSigner(deploy.sandbox.company.secretKey, deploy
 const customerSigner = keypairOpalSigner(deploy.sandbox.customer.secretKey, deploy.networkPassphrase);
 const alice = deploy.sandbox.employees[0];
 
-const invoiceId = BigInt(5000 + Math.floor(Math.random() * 900_000));
+const invoiceId = BigInt(100_000 + Math.floor(Math.random() * 899_999));
 const verifyAmount = parseUsdc(125); // $125.00 oUSDC live verification invoice
 const wAddr = vault.invoiceAddress(invoiceId);
 const decoded = decodeInvoiceAddress(wAddr);

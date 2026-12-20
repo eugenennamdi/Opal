@@ -63,7 +63,10 @@ export async function getBrowserProver(key: BrowserCircuitKey): Promise<CircuitP
       }
       const circuit = (await res.json()) as CompiledCircuit;
       return new CircuitProver(circuit, { zk: key === "disclose_recipient" });
-    })();
+    })().catch((err) => {
+      proverCache.delete(key);
+      throw err;
+    });
     proverCache.set(key, pending);
   }
   return pending;
@@ -85,7 +88,10 @@ export async function getDiscloseRecipientVkPin(): Promise<{
           zk: raw.zk,
         };
       },
-    );
+    ).catch((err) => {
+      discloseRecipientVkCache = null;
+      throw err;
+    });
   }
   return discloseRecipientVkCache;
 }

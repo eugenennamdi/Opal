@@ -24,8 +24,8 @@ Verified via unit tests and 256 randomized `proptest` fuzz runs in `contracts/op
 
 1. **Live Balance Reconciliation (`shield_to_payroll`):** Always validates against live `token::Client::balance(&self_addr)` rather than an internal counter, ensuring passive raw `SAC.transfer(to: W…)` deposits and hosted `pay_invoice` calls never desync vault solvency.
 2. **Scoped Nested Authorization:** `shield_to_payroll` invokes `env.authorize_as_current_contract(...)` strictly scoped to the single `underlying.transfer(vault, conf_token, amount)` call before invoking `ConfidentialToken::deposit`.
-3. **Invoice Guards:** Enforces exact muxed contract target (`MuxedAddress` resolving to `C_vault` with non-zero `u64` ID), duplicate invoice rejection, expiration timestamp checks, cancellation finality, and strict no-overpayment bounds.
-4. **Pause & Treasury Destination Rotation:** The vault `admin` can pause/unpause settlement (`set_paused`) and rotate the confidential treasury destination (`set_treasury`), requiring authentication from `cfg.admin`.
+3. **Invoice & Batch Bounds:** Enforces exact muxed contract target (`MuxedAddress` resolving to `C_vault` with non-zero `u64` ID), duplicate invoice rejection, expiration timestamp checks, cancellation finality, strict no-overpayment bounds, and `MAX_BATCH_INVOICE_IDS = 64` per `ShieldBatch` to prevent storage/CPU blowup.
+4. **Pause, Withdrawal & Treasury Guards:** The vault `admin` can pause/unpause settlement (`set_paused`), withdraw unshielded public surplus (`withdraw_public`, rejecting self-transfer to the vault so accounting conservation counters cannot drift), and rotate the confidential treasury destination (`set_treasury`, rejecting the vault or token contract addresses so shielded funds cannot be trapped).
 5. **Soroban CPU Budget Discipline:** On-chain UltraHonk `confidential_transfer` verification uses `~91M / 100M` CPU. Treasury policies and multi-sig controls should be attached to `OpalTreasuryVault` (`14.9M` CPU) rather than stacked onto confidential transfer hooks.
 
 ## Testnet Sandbox Keys Disclaimer

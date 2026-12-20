@@ -369,6 +369,35 @@ fn shield_batch_rejects_excessive_invoice_ids() {
     assert_eq!(batch.invoice_ids.len(), MAX_BATCH_INVOICE_IDS);
 }
 
+#[test]
+fn rejects_self_withdraw_and_self_treasury() {
+    let f = Fixture::setup(10_000);
+    f.sac().transfer(&f.customer, f.muxed(90), &2_000);
+
+    // Self-transfer via withdraw_public would break vault conservation accounting
+    assert_eq!(
+        f.vault().try_withdraw_public(&f.vault_id, &500),
+        Err(Ok(VaultError::InvalidRecipient))
+    );
+    assert_eq!(f.vault().stats().total_public_withdrawn, 0);
+    assert_eq!(f.vault().vault_balance(), 2_000);
+
+    // Rotating confidential treasury to the vault or token contracts would trap funds
+    assert_eq!(
+        f.vault().try_set_treasury(&f.vault_id),
+        Err(Ok(VaultError::InvalidTreasury))
+    );
+    assert_eq!(
+        f.vault().try_set_treasury(&f.token_id),
+        Err(Ok(VaultError::InvalidTreasury))
+    );
+    assert_eq!(
+        f.vault().try_set_treasury(&f.conf_id),
+        Err(Ok(VaultError::InvalidTreasury))
+    );
+    assert_eq!(f.vault().get_config().treasury, f.treasury);
+}
+
 // ---------------------------------------------------------------------------
 // Property-Based Fuzzing (`proptest`) — Core Treasury Invariants
 // ---------------------------------------------------------------------------
