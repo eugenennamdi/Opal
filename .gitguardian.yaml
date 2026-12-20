@@ -1,0 +1,8 @@
+# GitGuardian configuration (v2)
+# Excludes only the intentional public Stellar Testnet-only sandbox manifest
+# used for zero-setup `npm run dev` and `npm run verify` (see SECURITY.md).
+version: 2
+
+secret:
+  ignored_paths:
+    - "packages/opal-sdk/src/deployment.testnet.json"
