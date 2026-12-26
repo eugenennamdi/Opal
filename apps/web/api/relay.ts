@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ChannelsClient } from "@openzeppelin/relayer-plugin-channels";
+import { TESTNET_DEPLOYMENT, assertAllowedOpalRelayHostFunction } from "@opal/sdk";
 
 const BASE64_RE = /^[A-Za-z0-9+/]+=*$/;
 
@@ -98,6 +99,20 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
         JSON.stringify({
           success: false,
           error: "Expected { func: string, auth: string[] (max 16) }",
+        }),
+      );
+      return;
+    }
+
+    try {
+      assertAllowedOpalRelayHostFunction(body.func, TESTNET_DEPLOYMENT.contracts);
+    } catch (err) {
+      res.statusCode = 403;
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          success: false,
+          error: String((err as Error)?.message ?? err),
         }),
       );
       return;

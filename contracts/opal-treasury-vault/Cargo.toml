@@ -1,9 +1,9 @@
 [package]
 name = "opal-treasury-vault"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/eugenennamdi/Opal"
+repository = "https://github.com/eugenennamdi/opal"
 description = "Opal Treasury Vault: Protocol 30 CAP-84 muxed contract invoicing bridged prooflessly to OpenZeppelin Confidential Tokens"
 
 [lib]

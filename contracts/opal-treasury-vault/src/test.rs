@@ -5,7 +5,7 @@ extern crate std;
 use proptest::prelude::*;
 use soroban_sdk::{
     contract, contractimpl,
-    testutils::{Address as _, EnvTestConfig, Ledger as _, MuxedAddress as _},
+    testutils::{Address as _, EnvTestConfig, Events as _, Ledger as _, MuxedAddress as _},
     token, vec, Address, BytesN, Env, MuxedAddress,
 };
 
@@ -396,6 +396,168 @@ fn rejects_self_withdraw_and_self_treasury() {
         Err(Ok(VaultError::InvalidTreasury))
     );
     assert_eq!(f.vault().get_config().treasury, f.treasury);
+}
+
+#[test]
+fn rejects_paused_ops_invalid_inputs_and_emits_events() {
+    let f = Fixture::setup(10_000);
+
+    // Invalid invoice creation inputs
+    assert_eq!(
+        f.vault().try_create_invoice(&0, &1_000, &0, &f.memo(1)),
+        Err(Ok(VaultError::InvalidInvoiceId))
+    );
+    assert_eq!(
+        f.vault().try_create_invoice(&50, &0, &0, &f.memo(1)),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+    assert_eq!(
+        f.vault().try_create_invoice(&50, &-100, &0, &f.memo(1)),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+
+    // Not-found guards
+    assert_eq!(
+        f.vault().try_cancel_invoice(&999),
+        Err(Ok(VaultError::InvoiceNotFound))
+    );
+    assert_eq!(
+        f.vault().try_pay_invoice(&f.customer, f.muxed(999), &100),
+        Err(Ok(VaultError::InvoiceNotFound))
+    );
+
+    // Valid invoice creation emits InvoiceCreated event from the vault
+    f.vault().create_invoice(&50, &5_000, &0, &f.memo(50));
+    assert!(!f
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&f.vault_id)
+        .events()
+        .is_empty());
+
+    // Zero / negative amounts rejected across pay_invoice, shield_to_payroll, withdraw_public
+    assert_eq!(
+        f.vault().try_pay_invoice(&f.customer, f.muxed(50), &0),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+    assert_eq!(
+        f.vault().try_pay_invoice(&f.customer, f.muxed(50), &-10),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+    f.vault().pay_invoice(&f.customer, f.muxed(50), &5_000);
+    assert_eq!(
+        f.vault().try_shield_to_payroll(&0, &vec![&f.env, 50_u64]),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+    assert_eq!(
+        f.vault()
+            .try_shield_to_payroll(&-500, &vec![&f.env, 50_u64]),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+    let dest = Address::generate(&f.env);
+    assert_eq!(
+        f.vault().try_withdraw_public(&dest, &0),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+    assert_eq!(
+        f.vault().try_withdraw_public(&dest, &-1),
+        Err(Ok(VaultError::InvalidAmount))
+    );
+
+    // Paused state blocks pay_invoice, shield_to_payroll, and withdraw_public
+    f.vault().set_paused(&true);
+    assert_eq!(
+        f.vault()
+            .try_shield_to_payroll(&1_000, &vec![&f.env, 50_u64]),
+        Err(Ok(VaultError::Paused))
+    );
+    assert_eq!(
+        f.vault().try_withdraw_public(&dest, &1_000),
+        Err(Ok(VaultError::Paused))
+    );
+    f.vault().set_paused(&false);
+
+    // Shield emits PayrollShielded and persists retrievable batch via get_batch
+    let batch = f.vault().shield_to_payroll(&2_500, &vec![&f.env, 50_u64]);
+    assert!(!f
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&f.vault_id)
+        .events()
+        .is_empty());
+    assert_eq!(f.vault().get_batch(&batch.batch_id), Some(batch));
+    assert!(f.vault().get_batch(&999).is_none());
+}
+
+#[test]
+#[should_panic]
+fn unauthorized_cancel_invoice_is_rejected() {
+    let f = Fixture::setup(1_000);
+    f.vault().create_invoice(&77, &1_000, &0, &f.memo(77));
+    f.env.mock_auths(&[]);
+    f.vault().cancel_invoice(&77);
+}
+
+#[test]
+#[should_panic]
+fn unauthorized_withdraw_public_is_rejected() {
+    let f = Fixture::setup(1_000);
+    f.sac().transfer(&f.customer, f.muxed(78), &1_000);
+    let dest = Address::generate(&f.env);
+    f.env.mock_auths(&[]);
+    f.vault().withdraw_public(&dest, &500);
+}
+
+#[test]
+#[should_panic]
+fn unauthorized_set_paused_is_rejected() {
+    let f = Fixture::setup(0);
+    f.env.mock_auths(&[]);
+    f.vault().set_paused(&true);
+}
+
+#[test]
+#[should_panic]
+fn unauthorized_set_treasury_is_rejected() {
+    let f = Fixture::setup(0);
+    let new_treasury = Address::generate(&f.env);
+    f.env.mock_auths(&[]);
+    f.vault().set_treasury(&new_treasury);
+}
+
+#[test]
+#[should_panic]
+fn unauthorized_pay_invoice_is_rejected() {
+    let f = Fixture::setup(1_000);
+    f.vault().create_invoice(&79, &1_000, &0, &f.memo(79));
+    f.env.mock_auths(&[]);
+    f.vault().pay_invoice(&f.customer, f.muxed(79), &500);
+}
+
+#[test]
+#[should_panic(expected = "underlying and confidential token must differ")]
+fn constructor_rejects_identical_token_addresses() {
+    let env = Env::new_with_config(EnvTestConfig {
+        capture_snapshot_at_drop: false,
+    });
+    let admin = Address::generate(&env);
+    let treasury = Address::generate(&env);
+    let token_id = Address::generate(&env);
+    env.register(OpalTreasuryVault, (&admin, &treasury, &token_id, &token_id));
+}
+
+#[test]
+#[should_panic(expected = "treasury cannot be vault or token contract")]
+fn constructor_rejects_token_as_treasury() {
+    let env = Env::new_with_config(EnvTestConfig {
+        capture_snapshot_at_drop: false,
+    });
+    let admin = Address::generate(&env);
+    let token_id = Address::generate(&env);
+    let conf_id = Address::generate(&env);
+    env.register(OpalTreasuryVault, (&admin, &conf_id, &token_id, &conf_id));
 }
 
 // ---------------------------------------------------------------------------

@@ -190,6 +190,42 @@ export function EmployeeView({
     }
   };
 
+  const verifierSectionRef = React.useRef<HTMLElement | null>(null);
+
+  const handleTestForgeryFromCertificate = () => {
+    if (!artifact) return;
+    const raw = JSON.stringify(
+      {
+        request: artifact.request,
+        bundle: artifact.bundle,
+        verifierSecretHex: artifact.verifierSecretHex,
+      },
+      null,
+      2,
+    );
+    try {
+      const parsed = JSON.parse(raw) as { bundle?: { proof?: string } };
+      const proof = parsed?.bundle?.proof ?? "";
+      const prefixLen = proof.startsWith("0x") || proof.startsWith("0X") ? 2 : 0;
+      const flipIdx = Math.min(prefixLen + 100, proof.length - 2);
+      const original = proof[flipIdx]!;
+      const mutated = original.toLowerCase() === "a" ? "b" : "a";
+      parsed.bundle!.proof = proof.slice(0, flipIdx) + mutated + proof.slice(flipIdx + 1);
+      setExtJson(JSON.stringify(parsed, null, 2));
+      setExtResult(null);
+      setExtError(null);
+      setExtTamperNotice(
+        `Mutated 1 hex nibble at byte offset ${Math.floor((flipIdx - prefixLen) / 2)} of the UltraHonk proof. Click Verify to test real cryptographic forgery rejection.`,
+      );
+      setVerifierOpen(true);
+      setTimeout(() => {
+        verifierSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 60);
+    } catch {
+      // ignore
+    }
+  };
+
   const handleVerifyExternal = async () => {
     if (!extJson.trim()) return;
     setExtVerifying(true);
@@ -385,6 +421,15 @@ export function EmployeeView({
               </Button>
               <Button
                 type="button"
+                variant="darkGhost"
+                size="sm"
+                onClick={handleTestForgeryFromCertificate}
+              >
+                <ShieldWarning size={13} weight="bold" className="text-[#F59E0B]" />
+                Test 1-byte forgery
+              </Button>
+              <Button
+                type="button"
                 variant="emerald"
                 size="sm"
                 disabled={verifying}
@@ -543,7 +588,7 @@ export function EmployeeView({
                     className="w-fit shrink-0"
                   >
                     <Certificate size={14} weight="bold" />
-                    Verify my income
+                    Generate Proof of Income
                   </Button>
                 </div>
               );
@@ -553,7 +598,7 @@ export function EmployeeView({
       </section>
 
       {/* Independent Third-Party Proof Verifier (Bank / Landlord) */}
-      <section className="opal-surface overflow-hidden">
+      <section ref={verifierSectionRef} className="opal-surface overflow-hidden">
         <button
           type="button"
           onClick={() => setVerifierOpen((v) => !v)}

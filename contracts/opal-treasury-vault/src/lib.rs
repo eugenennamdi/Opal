@@ -19,8 +19,8 @@ use soroban_sdk::{
 };
 
 contractmeta!(key = "name", val = "OpalTreasuryVault");
-contractmeta!(key = "binver", val = "0.1.0");
-contractmeta!(key = "source_repo", val = "github:eugenennamdi/Opal");
+contractmeta!(key = "binver", val = "0.1.1");
+contractmeta!(key = "source_repo", val = "github:eugenennamdi/opal");
 contractmeta!(
     key = "desc",
     val = "Protocol 30 CAP-84 muxed invoicing bridged prooflessly to OpenZeppelin Confidential Tokens"
@@ -354,17 +354,18 @@ impl OpalTreasuryVault {
             .ok_or(VaultError::Overflow)?;
 
         let cfg = load_config(&env)?;
-        let sac = token::Client::new(&env, &cfg.underlying);
-        sac.transfer(&from, &to, &amount);
 
+        // Checks-Effects-Interactions: commit state transitions before external SAC transfer
         invoice.paid_amount = new_paid;
         env.storage().persistent().set(&key, &invoice);
         bump_persistent(&env, &key);
-
         env.storage()
             .instance()
             .set(&DataKey::TotalCollectedHosted, &next_hosted);
         bump_instance(&env);
+
+        let sac = token::Client::new(&env, &cfg.underlying);
+        sac.transfer(&from, &to, &amount);
 
         InvoicePaid {
             invoice_id,
@@ -422,24 +423,7 @@ impl OpalTreasuryVault {
             .checked_add(amount)
             .ok_or(VaultError::Overflow)?;
 
-        // Authorize the nested `underlying.transfer(vault -> conf_token, amount)`
-        // that `ConfidentialToken::deposit` executes on our behalf.
-        env.authorize_as_current_contract(vec![
-            &env,
-            InvokerContractAuthEntry::Contract(SubContractInvocation {
-                context: ContractContext {
-                    contract: cfg.underlying.clone(),
-                    fn_name: symbol_short!("transfer"),
-                    args: (self_addr.clone(), cfg.confidential_token.clone(), amount)
-                        .into_val(&env),
-                },
-                sub_invocations: vec![&env],
-            }),
-        ]);
-
-        let conf = ConfidentialTokenClient::new(&env, &cfg.confidential_token);
-        conf.deposit(&self_addr, &cfg.treasury, &amount);
-
+        // Checks-Effects-Interactions: commit batch counters & record before external deposit
         env.storage()
             .instance()
             .set(&DataKey::BatchCount, &batch_id);
@@ -458,6 +442,24 @@ impl OpalTreasuryVault {
         env.storage().persistent().set(&batch_key, &batch);
         bump_persistent(&env, &batch_key);
         bump_instance(&env);
+
+        // Authorize the nested `underlying.transfer(vault -> conf_token, amount)`
+        // that `ConfidentialToken::deposit` executes on our behalf.
+        env.authorize_as_current_contract(vec![
+            &env,
+            InvokerContractAuthEntry::Contract(SubContractInvocation {
+                context: ContractContext {
+                    contract: cfg.underlying.clone(),
+                    fn_name: symbol_short!("transfer"),
+                    args: (self_addr.clone(), cfg.confidential_token.clone(), amount)
+                        .into_val(&env),
+                },
+                sub_invocations: vec![&env],
+            }),
+        ]);
+
+        let conf = ConfidentialTokenClient::new(&env, &cfg.confidential_token);
+        conf.deposit(&self_addr, &cfg.treasury, &amount);
 
         let bal_after = sac.balance(&self_addr);
         PayrollShielded {
@@ -499,12 +501,13 @@ impl OpalTreasuryVault {
             .unwrap_or(0);
         let next = prev.checked_add(amount).ok_or(VaultError::Overflow)?;
 
-        sac.transfer(&self_addr, &to, &amount);
-
+        // Checks-Effects-Interactions: commit accounting update before external SAC transfer
         env.storage()
             .instance()
             .set(&DataKey::TotalPublicWithdrawn, &next);
         bump_instance(&env);
+
+        sac.transfer(&self_addr, &to, &amount);
 
         let bal_after = sac.balance(&self_addr);
         PublicWithdrawn {

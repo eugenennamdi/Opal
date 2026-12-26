@@ -11,6 +11,7 @@
  *
  * Checkpointed: safe to re-run if Testnet RPC briefly resets.
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,8 +71,14 @@ const SHARED_REGISTRIES = {
   verifier: "CDBS5MQSTPJCEH3MKSNEFUMYMOCXZNMO4Y7VAVNIG3KQZRVF7OGLJ3IL",
   auditor: "CC4FLEE3NQS42YAFHMVZV7366KZAZYJZ7CU4CFT6QPKDT6IU2F7C3DIG",
   factory: "CCEIIY7T2ESFPUVP6GM2RPZNJUWZGGYJGW3GXPSG424LAIRL74YD5TDZ",
-  registryAdminSecret: "SCSAWZUTU4LBN5PNBECPKYOAJMUH4KD33PKWKLGP2U6JSEUBXEHFV4ET",
 };
+
+const registryAdminSecret = process.env.OPAL_REGISTRY_ADMIN_SECRET?.trim();
+if (!registryAdminSecret) {
+  throw new Error(
+    "Set OPAL_REGISTRY_ADMIN_SECRET (Testnet admin key for the shared AuditorRegistry/Factory) before running deploy:testnet.",
+  );
+}
 
 const { rpcUrl, networkPassphrase, friendbotUrl } = STELLAR_TESTNET;
 const transport = new OpalTransport({ rpcUrl, networkPassphrase });
@@ -93,7 +100,7 @@ async function ensureKp(name) {
 
 console.log("🚀 Deploying Opal Production Suite on Stellar Protocol 30 Testnet...\n");
 
-const regAdmin = Keypair.fromSecret(SHARED_REGISTRIES.registryAdminSecret);
+const regAdmin = Keypair.fromSecret(registryAdminSecret);
 const issuer = await ensureKp("issuer");
 const company = await ensureKp("company");
 const customer = await ensureKp("customer");
@@ -332,9 +339,10 @@ for (const [label, kp, signer, k] of [
 await regProver.destroy();
 
 // 7. Seed the Canonical Flagship Story on Live Protocol 30 Testnet:
-//    3 Pooled Invoices (#1001=$3,500 RAW W-SAC, #1002=$6,500 Hosted, #1003=$5,000 Hosted) = $15,000
-//    -> Lump-Sum Proofless Shield ($12,000) leaving $3,000 operating reserve
-//    -> Split Confidential Payroll: Alice ($5,500), Bob ($4,000), Charlie ($2,500)
+//    3 Pooled Invoices (#1001=$4,500 RAW W-SAC, #1002=$6,500 Hosted, #1003=$6,000 Hosted) = $17,000
+//    -> Lump-Sum Proofless Shield ($14,000) leaving $3,000 operating reserve
+//    -> Split Confidential Payroll: Alice ($5,500), Bob ($4,000), Charlie ($2,500) = $12,000
+//    -> Leaves $2,000 already merged in Private Payroll so judges can test live browser UltraHonk on click 1!
 const vault = new OpalVaultClient({
   transport,
   vaultId: cp.contracts.vault,
@@ -343,30 +351,30 @@ const vault = new OpalVaultClient({
 
 const dueAt = Math.floor(Date.now() / 1000) + 86400 * 30;
 if (!cp.seeded.invoices) {
-  await vault.createInvoice({ invoiceId: 1001, expectedAmount: parseUsdc(3500), dueAt, memo: "Q4 API Platform Retainer · Northstar Corp", signer: companyOpalSigner });
+  await vault.createInvoice({ invoiceId: 1001, expectedAmount: parseUsdc(4500), dueAt, memo: "Q4 API Platform Retainer · Northstar Corp", signer: companyOpalSigner });
   await vault.createInvoice({ invoiceId: 1002, expectedAmount: parseUsdc(6500), dueAt, memo: "Enterprise Settlement Integration · Northstar Corp", signer: companyOpalSigner });
-  await vault.createInvoice({ invoiceId: 1003, expectedAmount: parseUsdc(5000), dueAt, memo: "Dedicated Node SLA (Dec 2026) · Northstar Corp", signer: companyOpalSigner });
+  await vault.createInvoice({ invoiceId: 1003, expectedAmount: parseUsdc(6000), dueAt, memo: "Dedicated Node SLA (Dec 2026) · Northstar Corp", signer: companyOpalSigner });
   // Seed one live unpaid invoice (#1004) so judges can immediately test Raw W-SAC or Hosted Checkout!
   const openDueAt = Math.floor(Date.now() / 1000) + 86400 * 14;
   const r4 = await vault.createInvoice({ invoiceId: 1004, expectedAmount: parseUsdc(2400), dueAt: openDueAt, memo: "Q1 Security & Compliance Retainer · Northstar Corp", signer: companyOpalSigner });
 
   // #1001 paid via RAW universal SAC transfer directly to CAP-84 W-address!
-  const r1 = await vault.payInvoiceRawSac({ invoiceId: 1001, amount: parseUsdc(3500), signer: customerOpalSigner });
+  const r1 = await vault.payInvoiceRawSac({ invoiceId: 1001, amount: parseUsdc(4500), signer: customerOpalSigner });
   // #1002 & #1003 paid via hosted OpalTreasuryVault.pay_invoice(W-address)!
   const r2 = await vault.payInvoiceHosted({ invoiceId: 1002, amount: parseUsdc(6500), signer: customerOpalSigner });
-  const r3 = await vault.payInvoiceHosted({ invoiceId: 1003, amount: parseUsdc(5000), signer: customerOpalSigner });
+  const r3 = await vault.payInvoiceHosted({ invoiceId: 1003, amount: parseUsdc(6000), signer: customerOpalSigner });
   cp.txHashes.invoice1001RawSac = r1.hash;
   cp.txHashes.invoice1002Hosted = r2.hash;
   cp.txHashes.invoice1003Hosted = r3.hash;
   cp.txHashes.invoice1004Open = r4.hash;
   cp.seeded.invoices = true;
   save();
-  console.log("  ✓ seeded 3 pooled CAP-84 W-address invoices ($3,500 RAW SAC + $6,500 Hosted + $5,000 Hosted = $15,000 oUSDC) + open Invoice #1004 ($2,400)");
+  console.log("  ✓ seeded 3 pooled CAP-84 W-address invoices ($4,500 RAW SAC + $6,500 Hosted + $6,000 Hosted = $17,000 oUSDC) + open Invoice #1004 ($2,400)");
 }
 
 if (!cp.txHashes.shieldBatch1) {
   const s = await vault.shieldToPayroll({
-    amount: parseUsdc(12_000),
+    amount: parseUsdc(14_000),
     invoiceIds: [1001, 1002, 1003],
     signer: companyOpalSigner,
   });
@@ -379,12 +387,12 @@ if (!cp.txHashes.shieldBatch1) {
   });
   cp.txHashes.companyMerge1 = m.hash;
   save();
-  console.log(`  ✓ prooflessly shielded $12,000.00 lump-sum payroll batch + merged (${s.cpuInsns?.toLocaleString()} CPU)`);
+  console.log(`  ✓ prooflessly shielded $14,000.00 lump-sum payroll batch + merged (${s.cpuInsns?.toLocaleString()} CPU)`);
 }
 
 if (!cp.seeded.payrollRun1) {
   const txProver = new CircuitProver(loadCircuit("transfer"));
-  let curV = parseUsdc(12_000);
+  let curV = parseUsdc(14_000);
   let curR = 0n;
 
   for (const [label, empKp, empKeys, amtUsdc] of [
@@ -494,4 +502,14 @@ const manifest = {
 };
 
 writeFileSync(DEPLOY_OUT, JSON.stringify(manifest, null, 2) + "\n");
+const wasmSha256 = createHash("sha256").update(readFileSync(VAULT_WASM_PATH)).digest("hex");
 console.log(`\n✅ Wrote live Testnet deployment manifest -> ${DEPLOY_OUT}`);
+console.log(`\n━━━ README-Ready Deployment Summary ━━━`);
+console.log(`  startLedger:        ${manifest.startLedger}`);
+console.log(`  auditorId:          ${manifest.auditorId}`);
+console.log(`  vaultWasmSha256:    ${wasmSha256}`);
+console.log(`  OpalTreasuryVault:  ${manifest.contracts.vault}`);
+console.log(`  oUSDC SAC:          ${manifest.contracts.underlyingSac}`);
+console.log(`  ConfidentialToken:  ${manifest.contracts.confidentialToken}`);
+console.log(`  AllowlistPolicy:    ${manifest.contracts.allowlist}`);
+console.log(`  Seed Tx Hashes:     ${JSON.stringify(manifest.seedTxHashes, null, 2)}`);

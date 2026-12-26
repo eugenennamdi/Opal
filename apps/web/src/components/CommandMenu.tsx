@@ -116,8 +116,8 @@ export function CommandMenu({
         id: "act-xray",
         group: "Quick actions",
         label: auditorUnlocked
-          ? "Switch to Public Ledger View"
-          : "Unlock Opal Auditor View (Read-only)",
+          ? "Switch to Public Ledger"
+          : "Unlock Auditor View",
         hint: "Compare opaque vs. crystal-clear books",
         icon: <Eye size={15} weight="bold" />,
         onSelect: onToggleAuditor,

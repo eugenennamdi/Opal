@@ -54,9 +54,10 @@ type UltraHonkBackendCtor = new (
   options?: { threads?: number },
 ) => UltraHonkBackend;
 
-/** Default loader: a direct dynamic import. Correct under Node ESM. */
+/** Default loader: dynamic import for Node ESM without bundling dead bb.js into browser builds. */
+const BB_SPECIFIER = "@aztec/bb.js";
 let loadUltraHonkBackend: () => Promise<UltraHonkBackendCtor> = async () =>
-  (await import("@aztec/bb.js")).UltraHonkBackend as unknown as UltraHonkBackendCtor;
+  (await import(/* @vite-ignore */ BB_SPECIFIER)).UltraHonkBackend as unknown as UltraHonkBackendCtor;
 
 /**
  * Override how the `UltraHonkBackend` constructor is obtained. Browser bundlers

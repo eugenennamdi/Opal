@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Warning,
 } from "@phosphor-icons/react";
-import { STELLAR_TESTNET, formatUsdc } from "@opal/sdk";
+import { STELLAR_TESTNET, formatUsdc, formatUsdcExact } from "@opal/sdk";
 import type { WorkspaceSnapshot } from "../lib/opal-runtime";
 import {
   Button,
@@ -294,7 +294,7 @@ export function AuditorView({
                 </Tag>
               ) : (
                 <Tag tone="amber" dot>
-                  {formatUsdc(conservation.publicVaultVariance)} variance
+                  {formatUsdcExact(conservation.publicVaultVariance)} variance
                 </Tag>
               )}
             </div>
@@ -325,9 +325,13 @@ export function AuditorView({
                   <Tag tone="emerald" dot>
                     $0.00 variance · Verified
                   </Tag>
+                ) : eventWindow?.clamped ? (
+                  <Tag tone="amber" dot>
+                    History truncated
+                  </Tag>
                 ) : (
                   <Tag tone="amber" dot>
-                    {formatUsdc(conservation.payrollPoolVariance)} variance
+                    {formatUsdcExact(conservation.payrollPoolVariance)} variance
                   </Tag>
                 )
               ) : (
@@ -370,7 +374,62 @@ export function AuditorView({
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card View (< sm): zero horizontal table clipping at 390px */}
+        <div className="divide-y divide-[#0B0D11]/[0.06] sm:hidden">
+          {snapshot.report.payrollEntries.map((row) => (
+            <div
+              key={row.cursor}
+              onClick={() => setInspectedRow(row)}
+              className="cursor-pointer space-y-2.5 px-4 py-4 transition-colors duration-150 hover:bg-[#F7F9FB]"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#0B0D11]">
+                    {labelFor(row.from)} <span className="text-[#98A2B3]">→</span>{" "}
+                    {labelFor(row.to)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#667085]">
+                    {row.type === "transfer" ? "Private payroll payout" : "Wallet cash-out"} · Ledger
+                    #{row.ledger}
+                  </p>
+                </div>
+                <div className="shrink-0">
+                  {row.type === "withdraw" && !unlocked ? (
+                    <span className="tabular-nums font-mono text-[13px] font-medium text-[#0B0D11]">
+                      {row.publicView.publicAmount !== undefined
+                        ? formatUsdc(row.publicView.publicAmount)
+                        : "Public"}
+                    </span>
+                  ) : (
+                    <XRayAmount
+                      unlocked={unlocked && Boolean(row.auditorView)}
+                      value={row.auditorView ? formatUsdc(row.auditorView.amount) : undefined}
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {unlocked && row.auditorView ? (
+                  <Tag tone="emerald" dot>
+                    Verified match · Read-only
+                  </Tag>
+                ) : (
+                  <span className="font-mono text-[10.5px] text-[#667085]">
+                    {row.type === "withdraw" ? "b_tilde " : "v_tilde "}
+                    {row.publicView.encryptedAmountHex.slice(0, 14)}…
+                  </span>
+                )}
+                <div className="flex items-center gap-1.5">
+                  <CopyChip value={row.txHash} explorerKind="tx" />
+                  <CaretRight size={13} weight="bold" className="text-[#98A2B3]" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[#0B0D11]/[0.07] bg-[#F7F9FB] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#667085]">
@@ -518,7 +577,7 @@ export function AuditorView({
             </span>
           </div>
           <div className="divide-y divide-[#0B0D11]/[0.06]">
-            {snapshot.report.inboundMuxedDeposits.slice(0, 8).map((d, idx) => (
+            {snapshot.report.inboundMuxedDeposits.map((d, idx) => (
               <div
                 key={`${d.txHash}-${idx}`}
                 className="flex items-center justify-between gap-3 px-5 py-3 text-xs"

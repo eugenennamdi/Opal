@@ -10,12 +10,13 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Contract, Keypair } from "@stellar/stellar-sdk";
 import {
   H,
   TESTNET_DEPLOYMENT,
   addressToField,
   applyAuditorKeyToReport,
+  assertAllowedOpalRelayHostFunction,
   auditTransfer,
   buildTransferWitness,
   decodeInvoiceAddress,
@@ -23,8 +24,10 @@ import {
   encodeInvoiceAddress,
   exportAuditCsv,
   formatUsdc,
+  formatUsdcExact,
   formatUsdcInput,
   parseUsdc,
+  pointFromBytes,
   pointToBytes,
   randomScalar,
   resolveSafeStartLedger,
@@ -67,10 +70,15 @@ describe("7-decimal USDC formatting and parsing", () => {
     assert.equal(parseUsdc("125"), 1_250_000_000n);
     assert.equal(parseUsdc("$15,250.75"), 152_507_500_000n);
     assert.equal(parseUsdc("0.0000001"), 1n);
+    assert.equal(parseUsdc(0.0000001), 1n);
 
     assert.equal(formatUsdc(152_507_500_000n), "$15,250.75");
     assert.equal(formatUsdc(-5_000_000n), "-$0.50");
     assert.equal(formatUsdc(1n, 7), "$0.0000001");
+    assert.equal(formatUsdc(100_0000000n, 0), "$100");
+    assert.equal(formatUsdcExact(0n), "$0.00");
+    assert.equal(formatUsdcExact(1n), "$0.0000001");
+    assert.equal(formatUsdcExact(-1n), "-$0.0000001");
 
     // formatUsdcInput preserves sub-cent stroops without float rounding-up
     assert.equal(formatUsdcInput(0n), "0.00");
@@ -84,8 +92,17 @@ describe("7-decimal USDC formatting and parsing", () => {
     assert.throws(() => parseUsdc("abc"));
     assert.throws(() => parseUsdc("12.34.56"));
     assert.throws(() => parseUsdc("-10"));
+    assert.throws(() => parseUsdc("1$2"));
+    assert.throws(() => parseUsdc("1,23"));
     assert.throws(() => parseUsdc("0.00000001"));
     assert.throws(() => parseUsdc("1.12345678"));
+  });
+
+  it("rejects off-curve points in Grumpkin pointFromBytes", () => {
+    const offCurve = new Uint8Array(64);
+    offCurve[31] = 1; // x = 1
+    offCurve[63] = 2; // y = 2 -> y^2 = 4 != 1^3 - 17 = -16
+    assert.throws(() => pointFromBytes(offCurve));
   });
 });
 
@@ -160,6 +177,7 @@ describe("Grumpkin dual-channel auditor decryption & Opal X-Ray report", () => {
           txHash: ev.txHash,
           ledger: ev.ledger,
           cursor: ev.cursor,
+          eventOrder: 1,
           type: "transfer",
           from,
           to,
@@ -203,8 +221,8 @@ describe("Grumpkin dual-channel auditor decryption & Opal X-Ray report", () => {
     assert.equal(unlocked.conservation?.payrollPoolVariance, 0n);
     assert.equal(unlocked.conservation?.auditorUnspentPayrollPool, startBalance - payout);
 
-    // Additional shield arriving AFTER last transfer (even in the SAME ledger via cursor order)
-    // must add cleanly to unspent pool with 0 variance
+    // Additional shield arriving AFTER last transfer in the EXACT SAME ledger must add cleanly
+    // via monotonic `eventOrder` even when its txHash sorts alphabetically BEFORE the transfer!
     const extraShield = parseUsdc(1_000);
     const sameLedgerExtra = parseUsdc(250);
     const withPostShield = applyAuditorKeyToReport(
@@ -212,9 +230,9 @@ describe("Grumpkin dual-channel auditor decryption & Opal X-Ray report", () => {
         ...baseReport,
         treasuryAddress: from,
         treasuryDeposits: [
-          { ledger: ev.ledger - 5, cursor: "6299995-0000000001", amount: startBalance, txHash: "b".repeat(64) },
-          { ledger: ev.ledger, cursor: ev.cursor + "-z", amount: sameLedgerExtra, txHash: "d".repeat(64) },
-          { ledger: ev.ledger + 10, cursor: "6300010-0000000001", amount: extraShield, txHash: "c".repeat(64) },
+          { ledger: ev.ledger - 5, cursor: `${ev.ledger - 5}-${"b".repeat(64)}-0-0`, eventOrder: 0, amount: startBalance, txHash: "b".repeat(64) },
+          { ledger: ev.ledger, cursor: `${ev.ledger}-${"0".repeat(64)}-0-0`, eventOrder: 2, amount: sameLedgerExtra, txHash: "0".repeat(64) },
+          { ledger: ev.ledger + 10, cursor: `${ev.ledger + 10}-${"c".repeat(64)}-0-0`, eventOrder: 3, amount: extraShield, txHash: "c".repeat(64) },
         ],
         vaultStats: {
           ...baseReport.vaultStats,
@@ -284,5 +302,38 @@ describe("Soroban RPC 7-day retention floor clamping", () => {
     assert.equal(res.clamped, false);
     assert.equal(res.effectiveStartLedger, 6_300_000);
     assert.equal(res.oldestLedger, 0);
+  });
+});
+
+describe("Gasless relayer HostFunction allowlist", () => {
+  it("accepts Opal vault/SAC/confidential calls and rejects arbitrary contracts or mint", () => {
+    const { contracts } = TESTNET_DEPLOYMENT;
+    const makeFunc = (cid, fn) =>
+      new Contract(cid).call(fn).body.invokeHostFunctionOp.hostFunction.toXdr("base64");
+
+    assert.deepEqual(
+      assertAllowedOpalRelayHostFunction(makeFunc(contracts.vault, "pay_invoice"), contracts),
+      { contractId: contracts.vault, method: "pay_invoice" },
+    );
+    assert.deepEqual(
+      assertAllowedOpalRelayHostFunction(makeFunc(contracts.underlyingSac, "transfer"), contracts),
+      { contractId: contracts.underlyingSac, method: "transfer" },
+    );
+    assert.deepEqual(
+      assertAllowedOpalRelayHostFunction(
+        makeFunc(contracts.confidentialToken, "confidential_transfer"),
+        contracts,
+      ),
+      { contractId: contracts.confidentialToken, method: "confidential_transfer" },
+    );
+
+    // Reject disallowed method (`mint`) on SAC and arbitrary third-party contract
+    assert.throws(() =>
+      assertAllowedOpalRelayHostFunction(makeFunc(contracts.underlyingSac, "mint"), contracts),
+    );
+    assert.throws(() =>
+      assertAllowedOpalRelayHostFunction(makeFunc(contracts.auditor, "register_auditor"), contracts),
+    );
+    assert.throws(() => assertAllowedOpalRelayHostFunction("not-valid-xdr", contracts));
   });
 });

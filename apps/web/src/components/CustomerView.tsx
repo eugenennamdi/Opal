@@ -34,8 +34,35 @@ export function CustomerView({
   const [adHocAmount, setAdHocAmount] = useState("1500");
   const [adHocError, setAdHocError] = useState<string | null>(null);
 
-  const validAdHocId = /^\d+$/.test(adHocId) && BigInt(adHocId) > 0n ? BigInt(adHocId) : 9042n;
-  const previewWAddr = encodeInvoiceAddress(snapshot.deployment.contracts.vault, validAdHocId);
+  const parsedAdHocId = useMemo<bigint | null>(() => {
+    const trimmed = adHocId.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    try {
+      const id = BigInt(trimmed);
+      if (id <= 0n || id > 0xffff_ffff_ffff_ffffn) return null;
+      return id;
+    } catch {
+      return null;
+    }
+  }, [adHocId]);
+
+  const previewWAddr = useMemo<string | null>(() => {
+    if (parsedAdHocId === null) return null;
+    try {
+      return encodeInvoiceAddress(snapshot.deployment.contracts.vault, parsedAdHocId);
+    } catch {
+      return null;
+    }
+  }, [snapshot.deployment.contracts.vault, parsedAdHocId]);
+
+  const parsedAdHocAmount = useMemo<bigint | null>(() => {
+    try {
+      const amt = parseUsdc(adHocAmount);
+      return amt > 0n ? amt : null;
+    } catch {
+      return null;
+    }
+  }, [adHocAmount]);
 
   const openInvoices = snapshot.invoices.filter((i) => i.status === "OPEN" || i.status === "PARTIAL");
   const settledInvoices = useMemo(
@@ -129,29 +156,37 @@ export function CustomerView({
                       )}
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        onPayInvoice({ invoiceId: inv.id, amountUsdc: remainingStr, rail: "raw_sac" })
-                      }
-                    >
-                      {inspectorMode ? "Raw W-SAC transfer" : "Pay from wallet"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="default"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        onPayInvoice({ invoiceId: inv.id, amountUsdc: remainingStr, rail: "hosted" })
-                      }
-                    >
-                      Pay invoice online
-                    </Button>
+                  <div className="flex shrink-0 flex-col items-start gap-1.5 md:items-end">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busy}
+                        title="Universal SAC.transfer directly to CAP-84 W… address from any Stellar wallet"
+                        onClick={() =>
+                          onPayInvoice({ invoiceId: inv.id, amountUsdc: remainingStr, rail: "raw_sac" })
+                        }
+                      >
+                        {inspectorMode ? "Raw W-SAC transfer" : "Pay from wallet"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="default"
+                        size="sm"
+                        disabled={busy}
+                        title="Hosted OpalTreasuryVault.pay_invoice with on-chain expiry and no-overpayment enforcement"
+                        onClick={() =>
+                          onPayInvoice({ invoiceId: inv.id, amountUsdc: remainingStr, rail: "hosted" })
+                        }
+                      >
+                        Pay invoice online
+                      </Button>
+                    </div>
+                    <p className="text-[10.5px] text-[#667085]">
+                      Wallet = direct <span className="font-mono">SAC.transfer(W…)</span> · Online
+                      = hosted expiry &amp; cap guards
+                    </p>
                   </div>
                 </div>
               );
@@ -170,10 +205,10 @@ export function CustomerView({
                   ? "Protocol 30 CAP-84 muxed contract address derivation"
                   : "Instant unique deposit address per invoice"}
               </h2>
-              <p className="mt-0.5 max-w-[65ch] text-xs text-[#667085]">
+              <p className="mt-0.5 max-w-[68ch] text-xs text-[#667085]">
                 {inspectorMode
-                  ? "Combines Meridian Labs' single OpalTreasuryVault (C…) with any 64-bit invoice ID into a native CAP-84 W… deposit address."
-                  : "Type any invoice number to see its unique payment address. Funds route automatically into Opal Treasury with instant reconciliation."}
+                  ? "Combines Meridian Labs' single OpalTreasuryVault (C…) with any 64-bit invoice ID into a native CAP-84 W… deposit address with zero per-invoice contract deploys."
+                  : "Type any invoice number, even one never registered on-chain (like #9042), to derive its unique deposit address. Zero contract deploys; funds settle into one vault and reconcile automatically."}
               </p>
             </div>
             {inspectorMode && <Tag tone="neutral">Protocol 30 · CAP-84</Tag>}
@@ -194,7 +229,7 @@ export function CustomerView({
           <div className="p-5">
             <p className="text-[11px] font-medium text-[#667085]">+ Invoice number</p>
             <p className="tabular-nums mt-2 font-mono text-[15px] font-medium text-[#0B0D11]">
-              #{validAdHocId.toString()}
+              {parsedAdHocId !== null ? `#${parsedAdHocId.toString()}` : "Invalid ID"}
             </p>
           </div>
 
@@ -203,10 +238,16 @@ export function CustomerView({
               {inspectorMode ? "= Derived CAP-84 W-address" : "= Unique deposit address"}
             </p>
             <div className="mt-2">
-              <CopyChip
-                value={previewWAddr}
-                display={`${previewWAddr.slice(0, 12)}…${previewWAddr.slice(-8)}`}
-              />
+              {previewWAddr ? (
+                <CopyChip
+                  value={previewWAddr}
+                  display={`${previewWAddr.slice(0, 12)}…${previewWAddr.slice(-8)}`}
+                />
+              ) : (
+                <span className="font-mono text-xs text-[#B42318]">
+                  Enter a positive 64-bit integer
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -216,6 +257,10 @@ export function CustomerView({
           onSubmit={async (e) => {
             e.preventDefault();
             setAdHocError(null);
+            if (parsedAdHocId === null) {
+              setAdHocError("Enter a valid positive 64-bit invoice number (e.g. 9042).");
+              return;
+            }
             let parsedAmt: bigint;
             try {
               parsedAmt = parseUsdc(adHocAmount);
@@ -234,7 +279,7 @@ export function CustomerView({
               return;
             }
             await onPayInvoice({
-              invoiceId: validAdHocId,
+              invoiceId: parsedAdHocId,
               amountUsdc: adHocAmount,
               rail: "raw_sac",
             });
@@ -245,8 +290,8 @@ export function CustomerView({
             <div className="w-36">
               <FieldLabel>Invoice #</FieldLabel>
               <Input
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
                 value={adHocId}
                 onChange={(e) => {
                   setAdHocId(e.target.value);
@@ -260,6 +305,7 @@ export function CustomerView({
               <FieldLabel>Amount</FieldLabel>
               <Input
                 type="text"
+                inputMode="decimal"
                 value={adHocAmount}
                 onChange={(e) => {
                   setAdHocAmount(e.target.value);
@@ -270,8 +316,12 @@ export function CustomerView({
               />
             </div>
 
-            <Button type="submit" disabled={busy} size="md">
-              Send test payment to #{validAdHocId.toString()}
+            <Button
+              type="submit"
+              disabled={busy || parsedAdHocId === null || parsedAdHocAmount === null}
+              size="md"
+            >
+              Send test payment{parsedAdHocId !== null ? ` to #${parsedAdHocId.toString()}` : ""}
               <ArrowUpRight size={14} weight="bold" />
             </Button>
           </div>

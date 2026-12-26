@@ -332,8 +332,13 @@ export class OpalRuntime {
 
     // Build complete unified invoice list from both Vault `invoice_created` and raw SAC `to_muxed_id` deposits!
     const memos = loadMemoMap();
+    const createdIds = new Set<string>();
     const invoiceIds = new Set<string>();
-    for (const c of vaultEvents.created) invoiceIds.add(c.invoiceId.toString());
+    for (const c of vaultEvents.created) {
+      const k = c.invoiceId.toString();
+      createdIds.add(k);
+      invoiceIds.add(k);
+    }
     for (const d of report.inboundMuxedDeposits) invoiceIds.add(d.invoiceId.toString());
 
     const hostedTxByInvoice = new Map<string, Set<string>>();
@@ -356,8 +361,11 @@ export class OpalRuntime {
       .map((s) => BigInt(s))
       .sort((a, b) => (a < b ? 1 : -1));
 
+    // Only call on-chain `getInvoice(id)` for registered vault invoices (avoids wasted N+1 RPC calls for ad-hoc raw SAC W-deposits)
     const onChainInvoices = await Promise.all(
-      sortedIds.map((id) => this.vault.getInvoice(id).catch(() => null)),
+      sortedIds.map((id) =>
+        createdIds.has(id.toString()) ? this.vault.getInvoice(id).catch(() => null) : Promise.resolve(null),
+      ),
     );
 
     const invoices: InvoiceRecord[] = sortedIds.map((id, idx) => {

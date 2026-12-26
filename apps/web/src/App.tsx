@@ -258,6 +258,7 @@ export function App() {
         title: `Invoice #${p.invoiceId} created for $${p.amountUsdc}`,
         detail: `Unique client deposit address ${res.muxedAddress.slice(0, 8)}…${res.muxedAddress.slice(-6)}`,
         txHash: res.hash,
+        meta: res.mode === "relayer" ? "Gasless via OZ Relayer" : undefined,
       };
     });
   };
@@ -269,6 +270,7 @@ export function App() {
         title: `Invoice #${invoiceId.toString()} cancelled`,
         detail: "Hosted checkout disabled on OpalTreasuryVault",
         txHash: res.hash,
+        meta: res.mode === "relayer" ? "Gasless via OZ Relayer" : undefined,
       };
     });
   };
@@ -287,6 +289,7 @@ export function App() {
             ? "Settled directly into Opal Treasury"
             : "Settled via hosted invoice checkout",
         txHash: res.hash,
+        meta: res.mode === "relayer" ? "Gasless via OZ Relayer" : undefined,
       };
     });
   };
@@ -298,6 +301,7 @@ export function App() {
         title: `Moved $${p.amountUsdc} into Private Payroll`,
         detail: "Funds are ready for confidential team payouts",
         txHash: shieldRes.hash,
+        meta: shieldRes.mode === "relayer" ? "Gasless via OZ Relayer" : undefined,
       };
     });
   };
@@ -310,6 +314,7 @@ export function App() {
         title: `Paid ${targetName} privately ($${p.amountUsdc})`,
         detail: `Verified privately in ${(res.proveMs / 1000).toFixed(1)}s · Amount opaque on public ledger`,
         txHash: res.hash,
+        meta: res.mode === "relayer" ? "Gasless via OZ Relayer" : undefined,
       };
     });
   };
@@ -322,6 +327,7 @@ export function App() {
         title: `Moved $${p.amountUsdc} to ${targetName}'s public wallet`,
         detail: "Remaining private balance stays hidden",
         txHash: res.hash,
+        meta: res.mode === "relayer" ? "Gasless via OZ Relayer" : undefined,
       };
     });
   };
@@ -387,6 +393,14 @@ export function App() {
           setSnapshot(updated);
           return;
         } catch (err) {
+          // If an invalid custom key is submitted while already unlocked, revert to locked Public view
+          if (nextKey.trim().length > 0 && current.report.totals.auditorUnlocked) {
+            const relocked = opalRuntime.applyAuditorKey(current, "");
+            refreshSeqRef.current += 1;
+            auditorKeyRef.current = "";
+            setAuditorKey("");
+            setSnapshot(relocked);
+          }
           toast.error("Invalid Opal Auditor View Key", {
             description: String((err as Error)?.message ?? err),
           });

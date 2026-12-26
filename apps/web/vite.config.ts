@@ -70,6 +70,22 @@ function relayerDevProxy(): Plugin {
             );
             return;
           }
+          const { TESTNET_DEPLOYMENT, assertAllowedOpalRelayHostFunction } = await import(
+            "@opal/sdk"
+          );
+          try {
+            assertAllowedOpalRelayHostFunction(parsed.func, TESTNET_DEPLOYMENT.contracts);
+          } catch (err) {
+            res.statusCode = 403;
+            res.setHeader("content-type", "application/json");
+            res.end(
+              JSON.stringify({
+                success: false,
+                error: String((err as Error)?.message ?? err),
+              }),
+            );
+            return;
+          }
           const { ChannelsClient } = await import("@openzeppelin/relayer-plugin-channels");
           const client = new ChannelsClient({ baseUrl, apiKey });
           const out = await client.submitSorobanTransaction({
@@ -128,7 +144,6 @@ export default defineConfig({
           if (
             id.includes("@radix-ui/") ||
             id.includes("@phosphor-icons/") ||
-            id.includes("cmdk") ||
             id.includes("sonner")
           ) {
             return "vendor-ui";

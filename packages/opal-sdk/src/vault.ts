@@ -426,8 +426,9 @@ export class OpalVaultClient {
       }
 
       const prevCursor = cursor;
+      const pageEvents = res.events ?? [];
       if (!res.cursor) break;
-      if (cursorLedger(res.cursor) >= res.latestLedger) break;
+      if (pageEvents.length < limit && cursorLedger(res.cursor) >= res.latestLedger) break;
       if (res.cursor === prevCursor) break;
       cursor = res.cursor;
     }

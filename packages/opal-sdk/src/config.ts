@@ -54,10 +54,29 @@ export function formatUsdc(stroops: bigint, decimals = 2): string {
   const neg = stroops < 0n;
   const abs = neg ? -stroops : stroops;
   const whole = abs / USDC_SCALE;
-  const frac = abs % USDC_SCALE;
-  const fracStr = frac.toString().padStart(USDC_DECIMALS, "0").slice(0, decimals);
   const wholeFormatted = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const clampedDecimals = Math.max(0, Math.min(USDC_DECIMALS, Math.trunc(decimals)));
+  if (clampedDecimals === 0) {
+    return `${neg ? "-" : ""}$${wholeFormatted}`;
+  }
+  const frac = abs % USDC_SCALE;
+  const fracStr = frac.toString().padStart(USDC_DECIMALS, "0").slice(0, clampedDecimals);
   return `${neg ? "-" : ""}$${wholeFormatted}.${fracStr}`;
+}
+
+/**
+ * Formats USDC with at least 2 decimals, automatically expanding up to 7 decimals
+ * when non-zero sub-cent stroops are present (so a 1-stroop variance never prints "$0.00").
+ */
+export function formatUsdcExact(stroops: bigint): string {
+  const neg = stroops < 0n;
+  const abs = neg ? -stroops : stroops;
+  const whole = abs / USDC_SCALE;
+  const wholeFormatted = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const fracFull = (abs % USDC_SCALE).toString().padStart(USDC_DECIMALS, "0");
+  const trimmed = fracFull.replace(/0+$/, "");
+  const frac = trimmed.length <= 2 ? fracFull.slice(0, 2) : trimmed;
+  return `${neg ? "-" : ""}$${wholeFormatted}.${frac}`;
 }
 
 /**
@@ -75,10 +94,21 @@ export function formatUsdcInput(stroops: bigint): string {
 }
 
 export function parseUsdc(amount: string | number): bigint {
-  const s = String(amount).trim().replace(/[$,\s]/g, "");
-  if (!/^\d+(\.\d+)?$/.test(s)) {
+  let raw: string;
+  if (typeof amount === "number") {
+    if (!Number.isFinite(amount) || amount < 0) {
+      throw new Error(`Invalid USDC amount: "${amount}"`);
+    }
+    raw = amount.toFixed(USDC_DECIMALS).replace(/\.?0+$/, "") || "0";
+  } else {
+    raw = amount.trim();
+  }
+  // Allow optional leading `$` and standard comma grouping; reject malformed mid-string `$` or spaces
+  const withoutDollar = raw.startsWith("$") ? raw.slice(1).trim() : raw;
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(\.\d+)?$/.test(withoutDollar)) {
     throw new Error(`Invalid USDC amount: "${amount}"`);
   }
+  const s = withoutDollar.replace(/,/g, "");
   const [whole, frac = ""] = s.split(".");
   if (frac.length > USDC_DECIMALS) {
     throw new Error(`USDC supports at most ${USDC_DECIMALS} decimal places: "${amount}"`);

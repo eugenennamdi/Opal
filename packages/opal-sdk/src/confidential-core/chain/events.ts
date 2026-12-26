@@ -511,7 +511,7 @@ export async function fetchEvents(
     // there, returning a cursor at the end of the SCANNED range. Page until
     // that cursor catches up with the RPC's latest ledger.
     if (!resp.cursor) break;
-    if (cursorLedger(resp.cursor) >= resp.latestLedger) break;
+    if (resp.events.length < limit && cursorLedger(resp.cursor) >= resp.latestLedger) break;
     if (resp.cursor === prevCursor) break; // defensive: no forward progress
   }
 

@@ -9,7 +9,19 @@
 
 > **Opal lets businesses collect invoices on unique Stellar addresses and pay teams privately—with built-in auditor view keys and employee proof-of-income.**
 
-Opal is open-source confidential business treasury, muxed invoicing, and compliant payroll infrastructure built natively on **Stellar Protocol 30 ("Bell")**. It unites **CAP-84 muxed contract addresses (`W…`)**, **OpenZeppelin Confidential Tokens** (Grumpkin Pedersen commitments + client-side Noir UltraHonk proofs verified on-chain), and **OpenZeppelin Relayer Channels** into a single closed-loop commercial settlement pipeline—with zero backend database.
+Opal is open-source confidential business treasury, muxed invoicing, and compliant payroll infrastructure built natively on **Stellar Protocol 30 ("Bell")**. It unites **CAP-84 muxed contract addresses (`W…`)**, **OpenZeppelin Confidential Tokens** (Grumpkin Pedersen commitments + Poseidon2 stream encryption proved by client-side Noir UltraHonk), and **OpenZeppelin Relayer Channels** into a single closed-loop commercial settlement pipeline—with zero backend database.
+
+---
+
+## Why Opal & Why Stellar Protocol 30
+
+**Who it is for:** Global USDC-native startups, agencies, DAOs, and remote teams (10–200 staff across LATAM, Africa, Europe, and the US) paying international contractors on Stellar.
+
+- **What breaks today:** Public stablecoin transfers expose every employee's salary and vendor margin to coworkers and competitors; shared treasury addresses create fragile memo-based AR reconciliation; and black-box mixers fail CPA audits and leave employees unable to prove income to landlords or banks.
+- **Why only Stellar Protocol 30 solves all three natively on L1:**
+  1. **CAP-84 `W…` muxed contract addresses** give one `OpalTreasuryVault` unlimited unique invoice addresses with zero per-invoice contract deploys or sweep gas.
+  2. **Native SAC → OpenZeppelin Confidential Token shielding** pools multiple invoices into one lump-sum payroll budget prooflessly (`~15M–18M` CPU), decoupling client revenue from individual salaries.
+  3. **Cryptographic confidentiality + dual-sided compliance:** On-chain balances and transfer amounts are hidden by **Grumpkin Pedersen commitments & Poseidon2 ciphertexts** while **Noir UltraHonk** proves balance conservation, non-negativity, and dual-channel auditor encryption correctness on L1—enabling both a read-only **Auditor View Key** (`$0.00` variance reconciliation) and off-chain **ZK Proof of Income** (`disclose_recipient`, `{ zk: true }`) for employees.
 
 ---
 
@@ -52,8 +64,8 @@ flowchart LR
 
 | Path | Description |
 |---|---|
-| [`contracts/opal-treasury-vault/`](contracts/opal-treasury-vault/) | `soroban-sdk 30.0.0` Rust contract (`OpalTreasuryVault`), 9 unit tests + 4 `proptest` fuzz invariants (256 randomized cases), `rustfmt` & `clippy -D warnings` clean, `wasm32v1-none` release target |
-| [`packages/opal-sdk/`](packages/opal-sdk/) | Unified Protocol 30 TypeScript SDK natively on `@stellar/stellar-sdk@17.4.0` (`muxed.ts`, `vault.ts`, `confidential-ops.ts`, `transport.ts`, `reconcile.ts`, Noir circuits & VKs) + 8 `node:test` unit tests + [SDK docs](packages/opal-sdk/README.md) |
+| [`contracts/opal-treasury-vault/`](contracts/opal-treasury-vault/) | `soroban-sdk 30.0.0` Rust contract (`OpalTreasuryVault`), 17 unit tests + 4 `proptest` fuzz invariants (256 randomized cases), strict CEI ordering, `rustfmt` & `clippy -D warnings` clean, `wasm32v1-none` release target |
+| [`packages/opal-sdk/`](packages/opal-sdk/) | Unified Protocol 30 TypeScript SDK natively on `@stellar/stellar-sdk@17.4.0` (`muxed.ts`, `vault.ts`, `confidential-ops.ts`, `transport.ts`, `reconcile.ts`, Noir circuits & VKs) + 10 `node:test` unit tests + [SDK docs](packages/opal-sdk/README.md) |
 | [`apps/web/`](apps/web/) | React 19 + Vite web application with COOP/COEP browser WASM prover, interactive Testnet sandbox, Opal X-Ray Ledger, Accounting Conservation Proof, ZK Proof of Income verifier, and `/api/relay` serverless proxy |
 | [`scripts/`](scripts/) | `verify.mjs` (1-command full-stack live Testnet verifier), `deploy-testnet.mjs` (full Protocol 30 deployer & seeder), `copy-wasm-assets.mjs` |
 | [`brand-kit/`](brand-kit/) | Official `04A Aperture Monolith` SVG marks, wordmark lockups, construction blueprint, social OG assets, and design tokens (`tokens.json`) |
@@ -83,8 +95,8 @@ npm install && npm run verify
 ```
 
 With **zero environment variables**, `npm run verify` exits `0` only if all four stages succeed with real cryptography and live Testnet transactions:
-1. **Rust Contract & Fuzz Suite:** Runs all 13 tests (9 unit + 4 `proptest` fuzz suites, 256 cases) in `contracts/opal-treasury-vault` covering authorization guards, cancellation, public withdrawal, self-transfer & self-treasury rejection, `MAX_BATCH_INVOICE_IDS` (64) batch bounds, balance conservation, no-overpayment, expiry boundaries, and shield caps.
-2. **SDK Build, Strict Typecheck & Unit Tests:** Compiles, typechecks, and runs 8 unit tests on `@opal/sdk` natively on `@stellar/stellar-sdk@17.4.0` (CAP-84 `W…` codecs, 7-decimal stroop math, Grumpkin dual-channel audit decryption, public + confidential accounting conservation math, 7-day RPC retention floor clamping, wrong-key rejection, CSV escaping).
+1. **Rust Contract & Fuzz Suite:** Runs all 21 tests (17 unit + 4 `proptest` fuzz suites, 256 cases) in `contracts/opal-treasury-vault` covering caller authorization guards across all entrypoints, pause/cancellation/withdrawal safety, self-transfer & self-treasury rejection, `MAX_BATCH_INVOICE_IDS` (64) batch bounds, emitted events, balance conservation, no-overpayment, expiry boundaries, and shield caps.
+2. **SDK Build, Strict Typecheck & Unit Tests:** Compiles, typechecks, and runs 10 unit tests on `@opal/sdk` natively on `@stellar/stellar-sdk@17.4.0` (CAP-84 `W…` codecs, 7-decimal stroop math, Grumpkin off-curve point rejection & dual-channel audit decryption, same-ledger conservation ordering, 7-day RPC retention floor clamping, relayer `HostFunction` allowlist validation, and OWASP CSV formula neutralization).
 3. **Live Testnet Opal X-Ray Reconciliation & Conservation Proof:** Reads the live seeded Testnet state (`deployment.testnet.json`) and asserts that public chain data keeps amounts opaque while the read-only Opal Auditor View Key decrypts exact dual-channel totals with `$0.00` variance across both the public vault (`Collected = Operating + Shielded`) and the confidential payroll pool (`Shielded = Disbursed + Unspent Pool`).
 4. **Fresh Live Protocol 30 E2E Round-Trip:** Encodes a fresh CAP-84 `W…` address → sends a raw `oUSDC_SAC.transfer` → asserts SAC `to_muxed_id` event emission → runs proofless `OpalTreasuryVault.shield_to_payroll()` → generates a real Noir UltraHonk proof → executes `confidential_transfer` on Testnet → decrypts with the Opal Auditor View Key → generates & third-party verifies a real ZK Employee Proof of Income (`disclose_recipient`).
 
@@ -142,10 +154,10 @@ All contracts are freshly deployed and actively verifiable on Stellar Testnet (`
 |---|---|
 | Raw `oUSDC_SAC.transfer` → CAP-84 `W…` | `0.25M` CPU |
 | Hosted `OpalTreasuryVault::pay_invoice` → `W…` | `0.87M` CPU |
-| Proofless `OpalTreasuryVault::shield_to_payroll` | `14.89M–17.65M` CPU |
-| `ConfidentialToken::confidential_transfer` (Ed25519) | `90.8M–91.2M` CPU |
-| Browser Chrome WASM UltraHonk (`transfer` cold / warm, 6 threads) | `3.88s` / `2.77s` |
-| Browser Chrome WASM ZK Proof of Income (`disclose_recipient`) | `2.02s–5.78s` prove / `0.42s–2.78s` live RPC verify |
+| Proofless `OpalTreasuryVault::shield_to_payroll` | `14.89M–25.20M` CPU |
+| `ConfidentialToken::confidential_transfer` (Ed25519) | `90.8M–100.2M` CPU |
+| Browser Chrome WASM UltraHonk (`transfer` cold / warm, desktop 6 threads) | `3.88s` / `2.77s` |
+| Browser Chrome WASM ZK Proof of Income (`disclose_recipient`, desktop 6 threads) | `2.02s–2.71s` prove / `0.42s–1.99s` live RPC verify |
 
 ---
 
@@ -160,6 +172,7 @@ We follow strict engineering honesty: nothing in Opal uses mocked cryptography, 
 | Browser WASM Noir UltraHonk confidential payouts & cash-outs | **Live on Testnet** | Real Grumpkin Pedersen commitments + UltraHonk proofs generated in browser WASM (`@aztec/bb.js@0.87.0`) and verified on-chain |
 | Read-only Auditor View Key + Accounting Conservation Proof + CSV | **Live on Testnet** | Dual-channel Grumpkin decryption, `$0.00` public & confidential conservation checks, on-chain `AllowlistPolicyContract` anchor, CSV export |
 | Employee ZK Proof of Income (`disclose_recipient`) + 3rd-party verifier | **Live on Testnet** | Portable off-chain ZK proof verified against live Stellar RPC state & pinned VK, including 1-byte tamper forgery rejection |
+| Gasless OpenZeppelin Relayer Channels (`/api/relay`) | **Live when `OPAL_RELAYER_API_KEY` set** | Contract-allowlisted `{ func, auth }` proxy for hosted demo; zero-secret local clones (`npm run dev` / `npm run verify`) automatically fall back to direct Testnet RPC |
 | Interactive Sandbox demo keys | **Testnet-only demo scope** | Pre-funded public Testnet-only sandbox actors (`deployment.testnet.json`) let judges test end-to-end immediately with zero wallet setup |
 | Historical RPC event retention (`~7 days` on public Testnet RPC) | **Gracefully handled** | `resolveSafeStartLedger` clamps `startLedger` to `oldestLedger + 1` so queries never crash; Mainnet production pairs with an archival event indexer (e.g., Galexie / Mercury) |
 | Key custody & independent audit | **Pre-Mainnet scope** | Mainnet production requires hardware/KMS-backed confidential key custody, multi-sig admin policies on `OpalTreasuryVault`, and an independent smart-contract security audit |
@@ -169,6 +182,7 @@ We follow strict engineering honesty: nothing in Opal uses mocked cryptography, 
 ## Scope, Security & Attribution
 
 - **Security & Mainnet Hardening:** See [`SECURITY.md`](SECURITY.md) for the exact confidentiality vs. anonymity boundary, smart contract invariants, Soroban CPU ceiling guidance, and pre-Mainnet checklist.
-- **Upstream Attribution:** `@opal/sdk` builds on the MIT-licensed Grumpkin/Poseidon2/UltraHonk crypto core and pinned circuits from [`brozorec/stellar-confidential-token-sdk`](https://github.com/brozorec/stellar-confidential-token-sdk) and [`OpenZeppelin/stellar-contracts`](https://github.com/OpenZeppelin/stellar-contracts) (see [`packages/opal-sdk/src/confidential-core/UPSTREAM.md`](packages/opal-sdk/src/confidential-core/UPSTREAM.md)), ported natively onto `@stellar/stellar-sdk@17.4.0`.
-- **Origin:** Built from scratch during Dec 14–29, 2026 for **Stellar Hacks: Full Orbit** on Protocol 30 Testnet.
+- **What Was Built During Stellar Hacks: Full Orbit (Dec 14–27, 2026) vs. Upstream Primitives:**
+  - **Built for Full Orbit:** Custom `OpalTreasuryVault` (`soroban-sdk 30.0.0`) Rust contract + 256-case `proptest` fuzz suite, CAP-84 `W…` codec & SAC `to_muxed_id` reconciler, native `@stellar/stellar-sdk@17.4.0` port of the confidential chain layer, contract-allowlisted dual-mode OpenZeppelin Relayer Channels transport, Auditor X-Ray & Accounting Conservation engine (`$0.00` public + confidential reconciliation & OWASP CSV export), browser WASM prover pool, full React 19 treasury/invoicing/payroll/auditor web app, and `npm run verify` E2E suite.
+  - **Upstream MIT Primitives Used:** Grumpkin/Poseidon2/Noir UltraHonk crypto core and pinned circuits from [`brozorec/stellar-confidential-token-sdk`](https://github.com/brozorec/stellar-confidential-token-sdk) and on-chain `CompliantTokenContract` / `AllowlistPolicyContract` from [`OpenZeppelin/stellar-contracts`](https://github.com/OpenZeppelin/stellar-contracts) (documented in [`packages/opal-sdk/src/confidential-core/UPSTREAM.md`](packages/opal-sdk/src/confidential-core/UPSTREAM.md)).
 - **License:** [MIT](LICENSE)

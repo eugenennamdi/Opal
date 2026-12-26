@@ -11,7 +11,7 @@ Supports both browser (multithreaded WASM UltraHonk proving) and Node.js (`@opal
 | `muxed.ts` | Protocol 30 CAP-84 `W…` muxed contract address codec + SAC `to_muxed_id` event scanner |
 | `vault.ts` | Typed client for [`OpalTreasuryVault`](../../contracts/opal-treasury-vault/src/lib.rs) (create/cancel/pay invoices, proofless `shield_to_payroll`, stats, events) |
 | `transport.ts` | Dual-mode Soroban transport: gasless OpenZeppelin Relayer Channels + zero-key direct RPC fallback |
-| `confidential-ops.ts` | On-chain invocations for OpenZeppelin Confidential Token (`register`, `deposit`, `merge`, `confidential_transfer`, `withdraw`) |
+| `confidential-ops.ts` | On-chain invocations for OpenZeppelin Confidential Token (`register`, `merge`, `confidential_transfer`, `withdraw`) |
 | `reconcile.ts` | Multi-stream Auditor X-Ray reconciler, accounting conservation proof (`$0.00` variance check), in-memory Grumpkin decryption toggle, and RFC 4180 CSV export |
 | `confidential-core/` | MIT-licensed Grumpkin Pedersen commitments, Poseidon2, Noir UltraHonk witnesses, `StateEngine`, auditor decryption, and `disclose_recipient` Proof of Income |
 

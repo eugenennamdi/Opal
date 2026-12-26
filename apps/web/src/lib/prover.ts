@@ -13,10 +13,11 @@ function ensureBrowserBbLoader(): void {
   if (loaderRegistered) return;
   loaderRegistered = true;
   setUltraHonkBackendLoader(async () => {
-    // Bypass bundler static analysis so bb.js resolves sibling worker/wasm files from /bb/
-    const mod = (await (Function('return import("/bb/index.js")')() as Promise<{
+    // Pass full runtime URL so Vite dev doesn't rewrite `/bb/index.js` into `?import` (zero unsafe-eval)
+    const bbUrl = new URL("/bb/index.js", window.location.origin).href;
+    const mod = (await import(/* @vite-ignore */ bbUrl)) as {
       UltraHonkBackend: unknown;
-    }>));
+    };
     return mod.UltraHonkBackend as never;
   });
 }

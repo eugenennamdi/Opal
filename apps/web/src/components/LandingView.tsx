@@ -12,6 +12,7 @@ import { formatUsdc } from "@opal/sdk";
 import type { WorkspaceSnapshot } from "../lib/opal-runtime";
 import {
   Button,
+  CopyChip,
   OpalMark,
   SegmentedControl,
   Tag,
@@ -51,6 +52,8 @@ export function LandingView({
     setToggling(true);
     try {
       await onToggleAuditorPreview(mode === "auditor");
+    } catch {
+      // Error surfaced via App toast notification
     } finally {
       setToggling(false);
     }
@@ -223,11 +226,26 @@ export function LandingView({
 
                 {/* Pure Solid High-Contrast Financial Rows (Zero blur over financial numbers) */}
                 <div className="divide-y divide-[#0B0D11]/[0.06]">
-                  {loading || previewRows.length === 0 ? (
+                  {loading ? (
                     <div className="space-y-3 p-5">
                       {[0, 1, 2].map((i) => (
                         <div key={i} className="opal-skeleton h-12 w-full rounded-[9px]" />
                       ))}
+                    </div>
+                  ) : previewRows.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center gap-2.5 px-5 py-8 text-center text-xs text-[#667085]">
+                      <p className="max-w-[44ch]">
+                        No recent confidential payouts are inside the 7-day Testnet RPC window yet.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onLaunchWorkspace("company")}
+                      >
+                        Run a live private payout in Treasury
+                        <ArrowRight size={12} weight="bold" />
+                      </Button>
                     </div>
                   ) : (
                     previewRows.map((row) => {
@@ -251,11 +269,14 @@ export function LandingView({
                               </span>
                               <span className="text-xs text-[#667085]">· {role}</span>
                             </div>
-                            <p className="mt-1 truncate font-mono text-[11px] text-[#667085]">
-                              {auditorUnlocked
-                                ? `Settled on Stellar Ledger #${row.ledger} · Dual-channel verified`
-                                : `On-chain record: ${row.publicView.encryptedAmountHex.slice(0, 20)}…`}
-                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#667085]">
+                              <span className="truncate">
+                                {auditorUnlocked
+                                  ? `Ledger #${row.ledger} · Dual-channel verified`
+                                  : `v_tilde ${row.publicView.encryptedAmountHex.slice(0, 16)}…`}
+                              </span>
+                              <CopyChip value={row.txHash} explorerKind="tx" />
+                            </div>
                           </div>
 
                           <div className="shrink-0">

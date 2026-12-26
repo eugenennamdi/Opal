@@ -162,7 +162,8 @@ export function CompanyView({
     if (!Number.isInteger(cur) || snapshot.invoices.some((i) => i.id === BigInt(cur))) {
       setInvId(String(nextIdSuggestion));
     }
-  }, [nextIdSuggestion, snapshot.invoices, invId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextIdSuggestion, snapshot.invoices]);
 
   const paidInvoiceIds = snapshot.invoices
     .filter((i) => i.effectivePaidAmount > 0n)
@@ -868,6 +869,10 @@ export function CompanyView({
                   </span>
                   <CopyChip value={snapshot.deployment.contracts.vault} explorerKind="contract" />
                 </div>
+                <p className="border-t border-[#0B0D11]/[0.06] pt-2 text-[11px] text-[#667085]">
+                  Invoice description is stored locally; its SHA-256 memo hash is anchored on-chain
+                  for client privacy.
+                </p>
               </div>
             </div>
 

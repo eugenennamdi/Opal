@@ -19,7 +19,12 @@ export function pointToJson(p: Point): JsonPoint {
 }
 
 export function pointFromJson(p: JsonPoint): Point {
-  return Grumpkin.fromAffine({ x: fromHex(p.x), y: fromHex(p.y) });
+  const x = fromHex(p.x);
+  const y = fromHex(p.y);
+  if (x === 0n && y === 0n) return Grumpkin.ZERO;
+  const pt = Grumpkin.fromAffine({ x, y });
+  pt.assertValidity();
+  return pt;
 }
 
 /** Generate a fresh recipient keypair `(r_R, P_R = r_R · H)`. */

@@ -20,6 +20,7 @@ import {
   type WithdrawEvent,
 } from "./confidential-core/chain/events.js";
 import { pointToBytes } from "./confidential-core/crypto/grumpkin.js";
+import { FP_MODULUS } from "./confidential-core/crypto/constants.js";
 import { toHex32 } from "./confidential-core/crypto/field.js";
 import { formatUsdc } from "./config.js";
 import { fetchMuxedDeposits, type MuxedDepositEvent } from "./muxed.js";
@@ -35,6 +36,8 @@ export interface XRayPayrollEntry {
   txHash: string;
   ledger: number;
   cursor: string;
+  /** Monotonic position in the RPC-ordered confidential event stream for exact same-ledger ordering. */
+  eventOrder?: number;
   type: "transfer" | "withdraw";
   from: string;
   to: string;
@@ -81,7 +84,13 @@ export interface ReconciliationReport {
   /** On-chain confidential treasury account configured on OpalTreasuryVault. */
   treasuryAddress?: string;
   /** Public `deposit` events targeting `treasuryAddress` (used for independent Auditor conservation checks). */
-  treasuryDeposits?: Array<{ ledger: number; cursor?: string; amount: bigint; txHash: string }>;
+  treasuryDeposits?: Array<{
+    ledger: number;
+    cursor?: string;
+    eventOrder?: number;
+    amount: bigint;
+    txHash: string;
+  }>;
   vaultStats: VaultStats;
   inboundMuxedDeposits: MuxedDepositEvent[];
   shieldBatches: VaultShieldEvent[];
@@ -127,6 +136,9 @@ export function applyAuditorKeyToReport(
   report: ReconciliationReport,
   auditorSk?: bigint,
 ): ReconciliationReport {
+  if (auditorSk !== undefined && (auditorSk <= 0n || auditorSk >= FP_MODULUS)) {
+    throw new Error("Auditor View Key scalar out of Grumpkin field range");
+  }
   let totalDecryptedPayrollOut = 0n;
   let totalDecryptedWithdrawals = 0n;
   let allChannelsVerified = true;
@@ -185,6 +197,7 @@ export function applyAuditorKeyToReport(
   let companyPayrollDisbursed = 0n;
   let companyWithdrawals = 0n;
   let lastTreasuryCheckpointLedger = -1;
+  let lastTreasuryCheckpointOrder = -1;
   let lastTreasuryCheckpointCursor = "";
   let lastTreasuryCheckpointBalance = 0n;
   let sawTreasuryCheckpoint = false;
@@ -197,12 +210,16 @@ export function applyAuditorKeyToReport(
       } else {
         companyWithdrawals += entry.auditorView.amount;
       }
+      const order = entry.eventOrder ?? -1;
       const isNewer =
         entry.ledger > lastTreasuryCheckpointLedger ||
         (entry.ledger === lastTreasuryCheckpointLedger &&
-          entry.cursor >= lastTreasuryCheckpointCursor);
+          (order >= 0 && lastTreasuryCheckpointOrder >= 0
+            ? order >= lastTreasuryCheckpointOrder
+            : entry.cursor >= lastTreasuryCheckpointCursor));
       if (isNewer) {
         lastTreasuryCheckpointLedger = entry.ledger;
+        lastTreasuryCheckpointOrder = order;
         lastTreasuryCheckpointCursor = entry.cursor;
         lastTreasuryCheckpointBalance = entry.auditorView.senderPostBalance;
         sawTreasuryCheckpoint = true;
@@ -211,19 +228,19 @@ export function applyAuditorKeyToReport(
   }
 
   // Any public shield deposits arriving AFTER the last treasury transfer/withdraw (including
-  // later within the same ledger via cursor order) sit in the receiving/spendable pool on top
-  // of the last decrypted post-balance.
+  // later within the exact same ledger via RPC stream `eventOrder`) sit in the receiving/spendable
+  // pool on top of the last decrypted post-balance.
   const depositsAfterCheckpoint = (report.treasuryDeposits ?? [])
     .filter((d) => {
       if (!sawTreasuryCheckpoint) return true;
       if (d.ledger > lastTreasuryCheckpointLedger) return true;
-      if (
-        d.ledger === lastTreasuryCheckpointLedger &&
-        d.cursor &&
-        lastTreasuryCheckpointCursor &&
-        d.cursor > lastTreasuryCheckpointCursor
-      ) {
-        return true;
+      if (d.ledger === lastTreasuryCheckpointLedger) {
+        if (d.eventOrder !== undefined && lastTreasuryCheckpointOrder >= 0) {
+          return d.eventOrder > lastTreasuryCheckpointOrder;
+        }
+        if (d.cursor && lastTreasuryCheckpointCursor) {
+          return d.cursor > lastTreasuryCheckpointCursor;
+        }
       }
       return false;
     })
@@ -292,14 +309,21 @@ export async function buildReconciliationReport(params: {
   ]);
 
   const baseEntries: XRayPayrollEntry[] = [];
-  const treasuryDeposits: Array<{ ledger: number; cursor?: string; amount: bigint; txHash: string }> =
-    [];
+  const treasuryDeposits: Array<{
+    ledger: number;
+    cursor?: string;
+    eventOrder?: number;
+    amount: bigint;
+    txHash: string;
+  }> = [];
 
-  for (const ev of confRes.events as ConfidentialEvent[]) {
+  for (let eventOrder = 0; eventOrder < confRes.events.length; eventOrder++) {
+    const ev = confRes.events[eventOrder] as ConfidentialEvent;
     if (ev.type === "deposit" && ev.to === vaultConfig.treasury) {
       treasuryDeposits.push({
         ledger: ev.ledger,
         cursor: ev.cursor,
+        eventOrder,
         amount: ev.amount,
         txHash: ev.txHash,
       });
@@ -308,6 +332,7 @@ export async function buildReconciliationReport(params: {
         txHash: ev.txHash,
         ledger: ev.ledger,
         cursor: ev.cursor,
+        eventOrder,
         type: "transfer",
         from: ev.from,
         to: ev.to,
@@ -325,6 +350,7 @@ export async function buildReconciliationReport(params: {
         txHash: ev.txHash,
         ledger: ev.ledger,
         cursor: ev.cursor,
+        eventOrder,
         type: "withdraw",
         from: ev.from,
         to: ev.to,

@@ -152,5 +152,7 @@ export function pointFromBytes(b: Uint8Array): Point {
   if (allZero) return Grumpkin.ZERO;
   const x = fromBytesBE(b.subarray(0, 32));
   const y = fromBytesBE(b.subarray(32, 64));
-  return Grumpkin.fromAffine({ x, y });
+  const pt = Grumpkin.fromAffine({ x, y });
+  pt.assertValidity();
+  return pt;
 }

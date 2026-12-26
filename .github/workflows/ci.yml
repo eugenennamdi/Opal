@@ -70,3 +70,10 @@ jobs:
 
       - name: Build SDK, copy Noir/bb.js WASM assets, and bundle web app
         run: npm run build
+
+      - name: Typecheck Vercel relay handler & syntax-check deployment scripts
+        run: |
+          npx tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --strict --skipLibCheck apps/web/api/relay.ts
+          node --check scripts/verify.mjs
+          node --check scripts/deploy-testnet.mjs
+          node --check scripts/copy-wasm-assets.mjs

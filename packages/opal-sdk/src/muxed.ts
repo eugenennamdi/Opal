@@ -126,7 +126,7 @@ export async function fetchMuxedDeposits(
     }
     const prevCursor = cursor;
     if (!res.cursor) break;
-    if (cursorLedger(res.cursor) >= res.latestLedger) break;
+    if (events.length < limit && cursorLedger(res.cursor) >= res.latestLedger) break;
     if (res.cursor === prevCursor) break;
     cursor = res.cursor;
   }
